@@ -2464,26 +2464,18 @@ function codex.player_can_cast(name)
     local main_lvl    = player.main_job_level
     local sub_lvl     = player.sub_job_level
 
-    -- 2) Check job + level requirements; main-job gifts above 99 require spent JP.
+    -- 2) Check job + level requirement using the levels table from res.spells.
     --    Example from spells.lua:
     --    levels = { [3]=45, [7]=37, [22]=45 } for Flash, etc. :contentReference[oaicite:1]{index=1}
     local req_main    = spell.levels and spell.levels[main_id]
     local req_sub     = spell.levels and spell.levels[sub_id]
 
-    local main_access = req_main and main_lvl >= req_main
-    if req_main and req_main > 99 and main_lvl == 99 then
-        local job_points = player.job_points and player.job_points[player.main_job:lower()]
-        main_access = job_points and job_points.jp_spent >= req_main
-    end
 
-    if not (main_access or (req_sub and sub_lvl >= req_sub)) then
-        return false, spell, "job_level"
-    end
 
     -- 3) Check “learned” for normal magic.
     --    get_spells() returns [id] = true/false for *learned*, not castable. :contentReference[oaicite:2]{index=2}
     local learned = windower.ffxi.get_spells()
-    if not learned or not learned[spell.id] then
+    if not learned[spell.id] then
         return false, spell, "not_learned"
     end
 

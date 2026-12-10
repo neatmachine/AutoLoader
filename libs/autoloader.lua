@@ -309,9 +309,9 @@ local function ready_poll()
     local info = windower.ffxi.get_info()
     if not info or not info.logged_in or not windower.ffxi.get_player() then return end
 
-    for _, action in pairs(_ready_actions) do
-        if action.get_recast(action.name) == 0 then
-            log.info(action.name .. " Ready")
+    for _, name in pairs(_ready_actions) do
+        if codex.get_ability_recast(name) == 0 then
+            log.info(name .. " Ready")
         end
     end
 end
@@ -1142,22 +1142,16 @@ local function handle_ready_command(cmd)
     end
 
     local action = res.job_abilities:with("en", matches_name)
-    local get_recast = codex.get_ability_recast
     local abilities = windower.ffxi.get_abilities()
     if not action or not L(abilities and abilities.job_abilities or {}):contains(action.id) then
-        action = res.spells:with("en", matches_name)
-        get_recast = codex.get_spell_recast
-        if action and not codex.player_can_cast(action.en) then action = nil end
-    end
-    if not action then
-        log.error("Could not find usable ability or spell: " .. cmd)
+        log.error("Could not find usable ability: " .. cmd)
         return
     end
 
     if next(_ready_actions) == nil then
         poll.ensure_registration(def.key, def.interval, def.fn)
     end
-    _ready_actions[cmd] = { name = action.en, get_recast = get_recast }
+    _ready_actions[cmd] = action.en
 end
 
 local _help_topics, _help_order = {}, {}
@@ -1218,10 +1212,10 @@ Topic('movement', {
 })
 
 Topic('ready', {
-    title    = 'ready "<ability or spell>"',
-    desc     = "Toggle reminders every 15 seconds while an ability or spell is ready.",
-    usage    = { 'ready "<ability or spell>"' },
-    examples = { "gs c a ready Berserk", 'gs c a ready "Cure IV"' },
+    title    = 'ready "<ability>"',
+    desc     = "Toggle reminders every 15 seconds while an ability is ready.",
+    usage    = { 'ready "<ability>"' },
+    examples = { "gs c a ready Berserk", "gs c a ready \"Warrior's Charge\"" },
 })
 
 Topic('log', {

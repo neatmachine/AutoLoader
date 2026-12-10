@@ -124,19 +124,16 @@ Named spells assume midcast, named anything else assumes precast. (If you do sav
 
 `//gs c a exp` toggles EXP cape polling. Turning it off releases any back-slot lock applied by EXP polling and refreshes your normal status gear.
 
-`//gs c a ready <ability or spell>` toggles recurring readiness reminders for that action:
+`//gs c a ready <ability>` toggles recurring readiness reminders for that ability:
 ```
 //gs c a ready Berserk
 //gs c a ready "Berserk"
 //gs c a ready "Warrior's Charge"
-//gs c a ready "Cure IV"
 ```
-Names are case-insensitive. Multiple actions can be monitored at once; repeat a command to stop monitoring that action.
-Only abilities Windower lists as available and learned spells usable by your current jobs and levels can be registered; Blue Magic must also be set.
-Main-job gift spells are checked against spent job points.
-An available ability takes priority over a spell with the same name.
-Every 15 seconds, ready actions print `[AutoLoader] <Action> Ready` using the normal info log level.
-Actions on cooldown or without recast data stay silent, and reminders resume when their recast reaches zero.
+Names are case-insensitive. Multiple abilities can be monitored at once; repeat a command to stop monitoring that ability.
+Only abilities Windower lists as available can be registered; blood pacts are supported.
+Every 15 seconds, ready abilities print `[AutoLoader] <Ability> Ready` using the normal info log level.
+Abilities on cooldown or without recast data stay silent, and reminders resume when their recast reaches zero.
 Reminders pause while logged out or player data is unavailable during zoning. Monitoring resets when the job file unloads (including job changes and GearSwap reloads).
 This command only reports readiness; it never uses an action or changes equipment.
 
