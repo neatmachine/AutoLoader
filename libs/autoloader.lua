@@ -12,7 +12,6 @@ local utils                     = require("autoloader-utils")
 local sets                      = require("autoloader-sets")
 local codex                     = require("autoloader-codex")
 local log                       = require("autoloader-logger")
-local prime                     = require("autoloader-prime")
 
 autoloader.default_weapon_id    = 1
 autoloader.lockstyle            = nil
@@ -382,8 +381,123 @@ do
     end
 end
 autoloader.poll = poll
-prime.initialize(poll)
 
+local primed, prime_sequence, prime_commands, prime_events = {}, nil, {}, {}
+
+local function stop_prime(reason)
+    prime_sequence = nil
+    poll.unregister("prime")
+    if reason then log.info("Prime canceled: " .. reason) end
+end
+
+local function clear_primes()
+    primed = {}
+    stop_prime()
+end
+
+local function knows_action(id, kind)
+    local abilities = windower.ffxi.get_abilities()
+    for _, known in ipairs(abilities and abilities[kind or "job_abilities"] or {}) do
+        if known == id then return true end
+    end
+    return false
+end
+
+local function prime_valid(s)
+    local me, info = windower.ffxi.get_player(), windower.ffxi.get_info()
+    local target = windower.ffxi.get_mob_by_id(s.ws.target.id)
+    return me and me.hp > 0 and (me.status == 0 or me.status == 1)
+        and me.main_job_id == s.main_job and me.sub_job_id == s.sub_job
+        and info and info.logged_in and info.zone == s.zone
+        and target and target.hpp > 0 and target.index == s.ws.target.index
+        and (target.id == me.id or target.valid_target)
+        and not (buffactive["Amnesia"] or buffactive["Stun"] or buffactive["Sleep"]
+            or buffactive["Lullaby"] or buffactive["Petrification"] or buffactive["Terror"] or buffactive["Charm"])
+end
+
+local function finish_prime_action(spell, failed)
+    local s = prime_sequence
+    if not s or not s.action or spell.id ~= s.action.id or spell.english ~= s.action.english
+        or not spell.target or spell.target.id ~= s.action.target.id then return end
+    if s.action.type == "WeaponSkill" then stop_prime(); return end
+    if failed then log.info("Unavailable: " .. spell.english) end
+    s.action, s.ready = nil, utils.now() + (failed and 0 or 1)
+end
+
+local function run_prime(now)
+    local s = prime_sequence
+    if not s then return end
+    if not prime_valid(s) then stop_prime("player or target unavailable."); return end
+    if s.action then
+        if now < s.deadline then return end
+        if s.action.type == "WeaponSkill" then stop_prime("weapon skill did not complete."); return end
+        finish_prime_action(s.action, true)
+    end
+    if now < s.ready then return end
+    local ability = table.remove(s.abilities, 1)
+    if ability then
+        local target = ability.targets.Self and player.id
+            or ability.targets.Enemy and s.ws.target.id ~= player.id and s.ws.target.id
+        if not knows_action(ability.id) or not target then
+            log.info("Unavailable: " .. ability.en)
+            return
+        end
+        s.action = { id = ability.id, english = ability.en, target = { id = target } }
+    else
+        if windower.ffxi.get_player().tp < 1000 or not knows_action(s.ws.id, "weapon_skills") then
+            stop_prime("weapon skill unavailable."); return
+        end
+        s.action = s.ws
+    end
+    s.deadline = now + 3
+    -- Retain queued commands so clear/zoning can still cancel them at precast.
+    prime_commands[#prime_commands + 1] = { owner = s, action = s.action }
+    windower.send_command(('input /%s "%s" %d'):format(
+        s.action.type == "WeaponSkill" and "ws" or "ja", s.action.english, s.action.target.id))
+end
+
+local function prime_precast(spell)
+    for i, command in ipairs(prime_commands) do
+        local action = command.action
+        if spell.id == action.id and spell.english == action.english and spell.target
+            and spell.target.raw == tostring(action.target.id) then
+            table.remove(prime_commands, i)
+            if prime_sequence ~= command.owner or prime_sequence.action ~= action then
+                cancel_spell(); return true
+            end
+            if not prime_valid(prime_sequence)
+                or action.type == "WeaponSkill" and (windower.ffxi.get_player().tp < 1000
+                    or not knows_action(action.id, "weapon_skills")) then
+                cancel_spell(); stop_prime("action unavailable."); return true
+            end
+            if action.type ~= "WeaponSkill" then log.info(action.english) end
+            return false
+        end
+    end
+    if spell.type ~= "WeaponSkill" then
+        if prime_sequence then stop_prime("another action was initiated.") end
+        return false
+    end
+    if prime_sequence then cancel_spell(); return true end
+    if #primed == 0 then return false end
+    local me, info = windower.ffxi.get_player(), windower.ffxi.get_info()
+    if not me or not info or not spell.target or not spell.target.id then
+        clear_primes(); log.info("Prime canceled: player or target unavailable."); return false
+    end
+    prime_sequence = { ws = spell, abilities = primed, ready = 0, zone = info.zone,
+        main_job = me.main_job_id, sub_job = me.sub_job_id }
+    primed = {}
+    cancel_spell()
+    poll.ensure_registration("prime", 0.05, run_prime)
+    return true
+end
+
+for _, event in ipairs({ "zone change", "job change", "logout" }) do
+    prime_events[#prime_events + 1] = windower.register_event(event, clear_primes)
+end
+prime_events[#prime_events + 1] = windower.register_event("status change", function(new)
+    if new == 2 or new == 3 then clear_primes() end
+end)
 
 local function update_movement_polling()
     local movement_poll_def = _polling_functions.movement
@@ -902,7 +1016,6 @@ before_status_change = autoloader.stub_before_status_change
 autoloader.stub_after_status_change = function() end
 after_status_change = autoloader.stub_after_status_change
 function status_change(new, old)
-    if new == "Dead" or new == "Engaged dead" then prime.reset() end
     local terminate = utils.call_hook("before_status_change", autoloader.stub_before_status_change, new, old)
     if terminate then return end
     log.debug(("Status %s -> %s"):format(old, new))
@@ -941,7 +1054,7 @@ before_precast = autoloader.stub_before_precast
 autoloader.stub_after_precast = function() end
 after_precast = autoloader.stub_after_precast
 function precast(spell)
-    if prime.precast(spell) then return end
+    if prime_precast(spell) then return end
     local terminate = utils.call_hook("before_precast", autoloader.stub_before_precast, spell)
     if terminate then return end
 
@@ -990,7 +1103,7 @@ before_aftercast = autoloader.stub_before_aftercast
 autoloader.stub_after_aftercast = function() end
 after_aftercast = autoloader.stub_after_aftercast
 function aftercast(spell)
-    prime.aftercast(spell)
+    finish_prime_action(spell, spell.interrupted)
     local terminate = utils.call_hook("before_aftercast", autoloader.stub_before_aftercast, spell)
     if terminate then return end
 
@@ -999,15 +1112,16 @@ function aftercast(spell)
     utils.call_hook("after_aftercast", autoloader.stub_after_aftercast, spell)
 end
 
-autoloader.stub_before_filtered_action = function() end
-before_filtered_action = autoloader.stub_before_filtered_action
-autoloader.stub_after_filtered_action = function() end
-after_filtered_action = autoloader.stub_after_filtered_action
 function filtered_action(spell)
-    prime.filtered_action(spell)
-    local terminate = utils.call_hook("before_filtered_action", autoloader.stub_before_filtered_action, spell)
-    if terminate then return end
-    utils.call_hook("after_filtered_action", autoloader.stub_after_filtered_action, spell)
+    for i, command in ipairs(prime_commands) do
+        if spell.english == command.action.english and spell.target
+            and spell.target.raw == tostring(command.action.target.id) then
+            cancel_spell()
+            table.remove(prime_commands, i)
+            if prime_sequence == command.owner then finish_prime_action(spell, true) end
+            return
+        end
+    end
 end
 
 autoloader.stub_before_pet_aftercast = function() end
@@ -1028,7 +1142,8 @@ before_file_unload = autoloader.stub_before_file_unload
 function file_unload()
     utils.call_hook("before_file_unload", autoloader.stub_before_file_unload)
 
-    prime.unload()
+    clear_primes()
+    for _, id in ipairs(prime_events) do windower.unregister_event(id) end
     --Unload polls
     poll.clear()
 
@@ -1122,6 +1237,32 @@ end
 
 local function handle_exp_command(cmd)
     cycle_exp_mode()
+end
+
+local function handle_prime_command(cmd)
+    local name = (cmd or ""):match("^%s*(.-)%s*$")
+    name = name:match('^"(.-)"$') or name
+    if name:lower() == "clear" then clear_primes(); log.info("Prime Cleared"); return end
+    if name:lower() == "status" then
+        local names = {}
+        for _, ability in ipairs(primed) do names[#names + 1] = ability.en end
+        log.info("Primed: " .. (#names > 0 and table.concat(names, ", ") or "None"))
+        return
+    end
+    for _, ability in pairs(res.job_abilities) do
+        if ability.en:lower() == name:lower() then
+            for i, queued in ipairs(primed) do
+                if queued.id == ability.id then
+                    table.remove(primed, i); log.info("Prime Cleared"); return
+                end
+            end
+            if not knows_action(ability.id) then log.info("Unavailable: " .. ability.en); return end
+            primed[#primed + 1] = ability
+            log.info("Primed: " .. ability.en)
+            return
+        end
+    end
+    log.info(name == "" and 'Usage: prime "<JA name>" | clear | status' or "Unknown job ability: " .. name)
 end
 
 local _help_topics, _help_order = {}, {}
@@ -1253,7 +1394,7 @@ function self_command(cmd)
         elseif a2 == "exp" then
             handle_exp_command(rest2)
         elseif a2 == "prime" then
-            prime.handle_command(rest2)
+            handle_prime_command(rest2)
         elseif a2 == "help" then
             handle_help_command(rest2)
         elseif a2 == "status_refresh" then
