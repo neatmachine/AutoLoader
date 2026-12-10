@@ -1130,31 +1130,34 @@ local function handle_ready_command(cmd)
     cmd = (cmd:match('^"(.*)"$') or cmd):lower()
     if cmd == "" then return end
 
+    local def = _polling_functions.ready
+    if _ready_actions[cmd] then
+        _ready_actions[cmd] = nil
+        if next(_ready_actions) == nil then poll.unregister(def.key) end
+        return
+    end
+
     local function matches_name(name)
         return type(name) == "string" and name:lower() == cmd
     end
 
     local action = res.job_abilities:with("en", matches_name)
     local get_recast = codex.get_ability_recast
-    if not action then
+    local abilities = windower.ffxi.get_abilities()
+    if not action or not L(abilities and abilities.job_abilities or {}):contains(action.id) then
         action = res.spells:with("en", matches_name)
         get_recast = codex.get_spell_recast
+        if action and not codex.player_can_cast(action.en) then action = nil end
     end
     if not action then
-        log.error("Could not find ability or spell: " .. cmd)
+        log.error("Could not find usable ability or spell: " .. cmd)
         return
     end
 
-    local def = _polling_functions.ready
-    if _ready_actions[cmd] then
-        _ready_actions[cmd] = nil
-        if next(_ready_actions) == nil then poll.unregister(def.key) end
-    else
-        if next(_ready_actions) == nil then
-            poll.ensure_registration(def.key, def.interval, def.fn)
-        end
-        _ready_actions[cmd] = { name = action.en, get_recast = get_recast }
+    if next(_ready_actions) == nil then
+        poll.ensure_registration(def.key, def.interval, def.fn)
     end
+    _ready_actions[cmd] = { name = action.en, get_recast = get_recast }
 end
 
 local _help_topics, _help_order = {}, {}

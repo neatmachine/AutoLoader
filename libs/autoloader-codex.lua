@@ -2470,12 +2470,14 @@ function codex.player_can_cast(name)
     local req_main    = spell.levels and spell.levels[main_id]
     local req_sub     = spell.levels and spell.levels[sub_id]
 
-
+    if not ((req_main and main_lvl >= req_main) or (req_sub and sub_lvl >= req_sub)) then
+        return false, spell, "job_level"
+    end
 
     -- 3) Check “learned” for normal magic.
     --    get_spells() returns [id] = true/false for *learned*, not castable. :contentReference[oaicite:2]{index=2}
     local learned = windower.ffxi.get_spells()
-    if not learned[spell.id] then
+    if not learned or not learned[spell.id] then
         return false, spell, "not_learned"
     end
 
