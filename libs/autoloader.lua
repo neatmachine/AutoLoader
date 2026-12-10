@@ -681,6 +681,41 @@ local function resolve_item(entry)
     return res.items:with('en', entry) or res.items:with('enl', entry) or nil
 end
 
+local function item_has_slot(slots, slot_name)
+    local normalized_name = slot_name:lower()
+    if slots[slot_name] or slots[normalized_name] then return true end
+
+    if res.slots then
+        for sid, sdef in pairs(res.slots) do
+            local name = (sdef.en or sdef.english or sdef.name) or ""
+            if name:lower() == normalized_name and slots[sid] then
+                return true
+            end
+        end
+    end
+
+    return false
+end
+
+local function get_melee_weapon_set_name()
+    if type(player) ~= 'table' or type(player.equipment) ~= 'table' then
+        return nil
+    end
+
+    local main_entry = player.equipment.main
+    if type(main_entry) ~= 'string' then return nil end
+
+    local item = resolve_item(main_entry)
+    if type(item) ~= 'table' then return nil end
+    local slots = item.slots
+    if type(slots) ~= 'table' or not item_has_slot(slots, 'Main') then return nil end
+
+    if item_has_slot(slots, 'Sub') then
+        return codex.CORE_SETS.melee.one_handed
+    end
+    return codex.CORE_SETS.melee.two_handed
+end
+
 local function player_is_dw()
     if type(player) ~= 'table' or type(player.equipment) ~= 'table' then
         return false
@@ -706,20 +741,7 @@ local function player_is_dw()
         end
     end
 
-    -- Case 1: string-keyed slots table
-    if slots.Main or slots.main then return true end
-
-    -- Case 2: id-keyed slots table; find which id corresponds to "Main"
-    if res.slots then
-        local main_id
-        for sid, sdef in pairs(res.slots) do
-            local name = (sdef.en or sdef.english or sdef.name) or ""
-            if name:lower() == 'main' then
-                main_id = sid; break
-            end
-        end
-        if main_id and slots[main_id] then return true end
-    end
+    if item_has_slot(slots, 'Main') then return true end
 
     -- Secondary, robust fallback: weapons have non-zero damage; shields/grips do not
     if type(item.damage) == 'number' and item.damage > 0 then
@@ -741,8 +763,12 @@ local function get_ordered_mode_set_names(mode)
                 set_names:append(codex.CORE_SETS.idle.refresh)
             end
         end
-        if normalized_base == "melee" and player_is_dw() then
-            set_names:append(codex.CORE_SETS.melee.dw)
+        if normalized_base == "melee" then
+            local weapon_set_name = get_melee_weapon_set_name()
+            if weapon_set_name then set_names:append(weapon_set_name) end
+            if player_is_dw() then
+                set_names:append(codex.CORE_SETS.melee.dw)
+            end
         end
     end
 
