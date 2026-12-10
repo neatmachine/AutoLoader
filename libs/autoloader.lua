@@ -382,122 +382,6 @@ do
 end
 autoloader.poll = poll
 
-local primed, prime_sequence, prime_commands, prime_events = {}, nil, {}, {}
-
-local function stop_prime(reason)
-    prime_sequence = nil
-    poll.unregister("prime")
-    if reason then log.info("Prime canceled: " .. reason) end
-end
-
-local function clear_primes()
-    primed = {}
-    stop_prime()
-end
-
-local function knows_action(id, kind)
-    local abilities = windower.ffxi.get_abilities()
-    for _, known in ipairs(abilities and abilities[kind or "job_abilities"] or {}) do
-        if known == id then return true end
-    end
-    return false
-end
-
-local function prime_valid(s)
-    local me, info = windower.ffxi.get_player(), windower.ffxi.get_info()
-    local target = windower.ffxi.get_mob_by_id(s.ws.target.id)
-    return me and me.hp > 0 and (me.status == 0 or me.status == 1)
-        and me.main_job_id == s.main_job and me.sub_job_id == s.sub_job
-        and info and info.logged_in and info.zone == s.zone
-        and target and target.hpp > 0 and target.index == s.ws.target.index
-        and (target.id == me.id or target.valid_target)
-        and not (buffactive["Amnesia"] or buffactive["Stun"] or buffactive["Sleep"]
-            or buffactive["Lullaby"] or buffactive["Petrification"] or buffactive["Terror"] or buffactive["Charm"])
-end
-
-local function finish_prime_action(spell, failed)
-    local s = prime_sequence
-    if not s or not s.action or spell.id ~= s.action.id or spell.english ~= s.action.english
-        or not spell.target or spell.target.id ~= s.action.target.id then return end
-    if s.action.type == "WeaponSkill" then stop_prime(); return end
-    if failed then log.info("Unavailable: " .. spell.english) end
-    s.action, s.ready = nil, utils.now() + (failed and 0 or 1)
-end
-
-local function run_prime(now)
-    local s = prime_sequence
-    if not s then return end
-    if not prime_valid(s) then stop_prime("player or target unavailable."); return end
-    if s.action then
-        if now < s.deadline then return end
-        if s.action.type == "WeaponSkill" then stop_prime("weapon skill did not complete."); return end
-        finish_prime_action(s.action, true)
-    end
-    if now < s.ready then return end
-    local ability = table.remove(s.abilities, 1)
-    if ability then
-        local target = ability.targets.Self and player.id
-            or ability.targets.Enemy and s.ws.target.id ~= player.id and s.ws.target.id
-        if not knows_action(ability.id) or not target then
-            log.info("Unavailable: " .. ability.en)
-            return
-        end
-        s.action = { id = ability.id, english = ability.en, target = { id = target } }
-    else
-        if windower.ffxi.get_player().tp < 1000 or not knows_action(s.ws.id, "weapon_skills") then
-            stop_prime("weapon skill unavailable."); return
-        end
-        s.action = s.ws
-    end
-    s.deadline = now + 3
-    -- Retain queued commands so clear/zoning can still cancel them at precast.
-    prime_commands[#prime_commands + 1] = { owner = s, action = s.action }
-    windower.send_command(('input /%s "%s" %d'):format(
-        s.action.type == "WeaponSkill" and "ws" or "ja", s.action.english, s.action.target.id))
-end
-
-local function prime_precast(spell)
-    for i, command in ipairs(prime_commands) do
-        local action = command.action
-        if spell.id == action.id and spell.english == action.english and spell.target
-            and spell.target.raw == tostring(action.target.id) then
-            table.remove(prime_commands, i)
-            if prime_sequence ~= command.owner or prime_sequence.action ~= action then
-                cancel_spell(); return true
-            end
-            if not prime_valid(prime_sequence)
-                or action.type == "WeaponSkill" and (windower.ffxi.get_player().tp < 1000
-                    or not knows_action(action.id, "weapon_skills")) then
-                cancel_spell(); stop_prime("action unavailable."); return true
-            end
-            if action.type ~= "WeaponSkill" then log.info(action.english) end
-            return false
-        end
-    end
-    if spell.type ~= "WeaponSkill" then
-        if prime_sequence then stop_prime("another action was initiated.") end
-        return false
-    end
-    if prime_sequence then cancel_spell(); return true end
-    if #primed == 0 then return false end
-    local me, info = windower.ffxi.get_player(), windower.ffxi.get_info()
-    if not me or not info or not spell.target or not spell.target.id then
-        clear_primes(); log.info("Prime canceled: player or target unavailable."); return false
-    end
-    prime_sequence = { ws = spell, abilities = primed, ready = 0, zone = info.zone,
-        main_job = me.main_job_id, sub_job = me.sub_job_id }
-    primed = {}
-    cancel_spell()
-    poll.ensure_registration("prime", 0.05, run_prime)
-    return true
-end
-
-for _, event in ipairs({ "zone change", "job change", "logout" }) do
-    prime_events[#prime_events + 1] = windower.register_event(event, clear_primes)
-end
-prime_events[#prime_events + 1] = windower.register_event("status change", function(new)
-    if new == 2 or new == 3 then clear_primes() end
-end)
 
 local function update_movement_polling()
     local movement_poll_def = _polling_functions.movement
@@ -1049,6 +933,101 @@ function pet_status_change(new, old)
     utils.call_hook("after_pet_status_change", autoloader.stub_after_pet_status_change, new, old)
 end
 
+-- Prime JA: abilities queued with `a prime` run once, in order, just before the next manually used weapon skill.
+-- That weapon skill is held back, then reissued against its original target once the abilities have gone out.
+local PRIME_TICK    = 0.05 -- seconds between sequence steps
+local PRIME_JA_LOCK = 1    -- seconds to wait after a JA before the next action
+local PRIME_TIMEOUT = 3    -- seconds before giving up on an action; GearSwap drops unanswered abilities after 3s
+
+local primed = {}          -- ability names in the order they were primed
+local prime_sequence       -- while running: { ws, target, queue, sent, wait }
+
+local function stop_prime(reason)
+    prime_sequence = nil
+    poll.unregister("prime")
+    if reason then log.error("Prime canceled: " .. reason) end
+end
+
+local function clear_primes()
+    primed = {}
+    stop_prime()
+end
+
+-- Matches against the abilities the player currently has, which covers both "exists" and "available to this job".
+local function find_ja(name)
+    local abilities = windower.ffxi.get_abilities()
+    for _, id in ipairs(abilities and abilities.job_abilities or {}) do
+        local ja = res.job_abilities[id]
+        if ja and ja.en:lower() == name:lower() then return ja end
+    end
+end
+
+local function prime_send(prefix, name, target)
+    prime_sequence.sent = { name = name, target = target }
+    prime_sequence.wait = utils.now() + PRIME_TIMEOUT
+    windower.send_command(('input %s "%s" %d'):format(prefix, name, target))
+end
+
+local function prime_step(now)
+    local s = prime_sequence
+    if now < s.wait then return end
+
+    if s.sent then -- no aftercast arrived for the last action
+        if s.sent.name == s.ws.english then stop_prime("weapon skill did not complete"); return end
+        log.error("Unavailable: " .. s.sent.name)
+        s.sent = nil
+    end
+
+    local mob = windower.ffxi.get_mob_by_id(s.target)
+    if not mob or mob.hpp == 0 then stop_prime("target lost"); return end
+
+    local name = table.remove(s.queue, 1)
+    if not name then prime_send(s.ws.prefix, s.ws.english, s.target); return end
+
+    local ja = find_ja(name)
+    if not ja or (codex.get_ability_recast(ja.en) or 0) > 0 then
+        log.error("Unavailable: " .. name)
+        return
+    end
+    log.info(ja.en)
+    prime_send(ja.prefix, ja.en, ja.targets.Self and player.id or s.target)
+end
+
+-- Returns true when the spell is swallowed, either to start the primed sequence or because one is already running.
+local function prime_precast(spell)
+    local s = prime_sequence
+    if s and s.sent and spell.english == s.sent.name and spell.target.raw == tostring(s.sent.target) then
+        return false -- our own reissued command, which gets normal GearSwap handling
+    end
+    if spell.type ~= "WeaponSkill" or (not s and #primed == 0) then return false end
+
+    if not s then
+        prime_sequence = { ws = spell, target = spell.target.id, queue = primed, wait = 0 }
+        primed = {}
+        poll.ensure_registration("prime", PRIME_TICK, prime_step)
+    end
+    cancel_spell()
+    return true
+end
+
+local function prime_aftercast(spell)
+    local s = prime_sequence
+    if not (s and s.sent and spell.english == s.sent.name) then return end
+    if s.sent.name == s.ws.english then
+        stop_prime()
+    else
+        s.sent, s.wait = nil, utils.now() + PRIME_JA_LOCK
+    end
+end
+
+-- GearSwap only reports status changes to user files for living states, so death needs its own event.
+for _, event in ipairs({ "zone change", "job change" }) do
+    windower.register_event(event, clear_primes)
+end
+windower.register_event("status change", function(new)
+    if new == 2 or new == 3 then clear_primes() end -- Dead, Engaged (dead)
+end)
+
 autoloader.stub_before_precast = function() end
 before_precast = autoloader.stub_before_precast
 autoloader.stub_after_precast = function() end
@@ -1103,25 +1082,13 @@ before_aftercast = autoloader.stub_before_aftercast
 autoloader.stub_after_aftercast = function() end
 after_aftercast = autoloader.stub_after_aftercast
 function aftercast(spell)
-    finish_prime_action(spell, spell.interrupted)
+    prime_aftercast(spell)
     local terminate = utils.call_hook("before_aftercast", autoloader.stub_before_aftercast, spell)
     if terminate then return end
 
     autoloader.status_refresh()
 
     utils.call_hook("after_aftercast", autoloader.stub_after_aftercast, spell)
-end
-
-function filtered_action(spell)
-    for i, command in ipairs(prime_commands) do
-        if spell.english == command.action.english and spell.target
-            and spell.target.raw == tostring(command.action.target.id) then
-            cancel_spell()
-            table.remove(prime_commands, i)
-            if prime_sequence == command.owner then finish_prime_action(spell, true) end
-            return
-        end
-    end
 end
 
 autoloader.stub_before_pet_aftercast = function() end
@@ -1142,8 +1109,6 @@ before_file_unload = autoloader.stub_before_file_unload
 function file_unload()
     utils.call_hook("before_file_unload", autoloader.stub_before_file_unload)
 
-    clear_primes()
-    for _, id in ipairs(prime_events) do windower.unregister_event(id) end
     --Unload polls
     poll.clear()
 
@@ -1239,32 +1204,6 @@ local function handle_exp_command(cmd)
     cycle_exp_mode()
 end
 
-local function handle_prime_command(cmd)
-    local name = (cmd or ""):match("^%s*(.-)%s*$")
-    name = name:match('^"(.-)"$') or name
-    if name:lower() == "clear" then clear_primes(); log.info("Prime Cleared"); return end
-    if name:lower() == "status" then
-        local names = {}
-        for _, ability in ipairs(primed) do names[#names + 1] = ability.en end
-        log.info("Primed: " .. (#names > 0 and table.concat(names, ", ") or "None"))
-        return
-    end
-    for _, ability in pairs(res.job_abilities) do
-        if ability.en:lower() == name:lower() then
-            for i, queued in ipairs(primed) do
-                if queued.id == ability.id then
-                    table.remove(primed, i); log.info("Prime Cleared"); return
-                end
-            end
-            if not knows_action(ability.id) then log.info("Unavailable: " .. ability.en); return end
-            primed[#primed + 1] = ability
-            log.info("Primed: " .. ability.en)
-            return
-        end
-    end
-    log.info(name == "" and 'Usage: prime "<JA name>" | clear | status' or "Unknown job ability: " .. name)
-end
-
 local _help_topics, _help_order = {}, {}
 local function Topic(name, def)
     _help_topics[name] = def
@@ -1272,14 +1211,6 @@ local function Topic(name, def)
 end
 
 Topic("sets", sets.help_topic)
-
-Topic('prime', {
-    title    = "prime",
-    desc     = "Queue one-shot job abilities before your next manually initiated weapon skill.",
-    usage    = { 'prime "<JA name>"', "prime clear", "prime status" },
-    params   = { "Repeat an ability to toggle it off. Multiple abilities execute in priming order." },
-    examples = { 'gs c a prime "Sneak Attack"', 'gs c a prime "Warrior\'s Charge"', "gs c a prime Warcry" },
-})
 
 Topic('idle', {
     title    = "idle",
@@ -1330,6 +1261,15 @@ Topic('movement', {
     dynamic  = function() return "Current: " .. utils.pretty_mode_value(_auto_movement_mode.current) end,
 })
 
+Topic('prime', {
+    title    = "prime",
+    desc     = "Queue job abilities to run just before your next weapon skill.",
+    usage    = { 'prime "<ability>"', "prime clear", "prime status" },
+    params   = { "<ability> ::= any job ability you currently have. Repeat it to unprime." },
+    examples = { 'gs c a prime "Sneak Attack"', "gs c a prime Warcry", "gs c a prime clear" },
+    dynamic  = function() return "Primes are one-shot and clear on zone, death or job change." end,
+})
+
 Topic('log', {
     title    = "log",
     desc     = "Set or cycle log verbosity.",
@@ -1362,6 +1302,30 @@ local function handle_help_command(cmd)
             local h = _help_topics[name]
             if h then print(("%s — %s"):format(h.title, h.desc or "")) end
         end
+    end
+end
+
+local function handle_prime_command(cmd)
+    local typed = (cmd or ""):gsub('"', ""):match("^%s*(.-)%s*$")
+    if typed == "" then
+        handle_help_command("prime")
+    elseif typed:lower() == "clear" then
+        clear_primes()
+        log.info("Prime Cleared")
+    elseif typed:lower() == "status" then
+        log.info("Primed: " .. (#primed > 0 and table.concat(primed, ", ") or "None"))
+    else
+        local ja = find_ja(typed)
+        if not ja then log.error("Unavailable: " .. typed); return end
+        for i, name in ipairs(primed) do
+            if name == ja.en then
+                table.remove(primed, i)
+                log.info("Prime Cleared")
+                return
+            end
+        end
+        primed[#primed + 1] = ja.en
+        log.info("Primed: " .. ja.en)
     end
 end
 

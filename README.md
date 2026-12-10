@@ -124,26 +124,7 @@ Named spells assume midcast, named anything else assumes precast. (If you do sav
 
 `//gs c a exp` toggles EXP cape polling. Turning it off releases any back-slot lock applied by EXP polling and refreshes your normal status gear.
 
-## Prime JA
-
-Queue job abilities for your **next manually initiated weapon skill**, without changing your WS macros:
-
-```
-//gs c a prime "Sneak Attack"
-//gs c a prime "Warrior's Charge"
-//gs c a prime Warcry
-//gs c a prime clear
-//gs c a prime status
-```
-
-In a macro, use `/console gs c a prime "Sneak Attack"`. Priming only stores the ability;
-it does not execute it or require it to be off cooldown. Multiple primes run once, in order,
-before your next WS, preserving that WS's target and normal GearSwap equipment handling.
-Repeating a prime toggles it off; `clear` cancels all primes, and `status` lists them.
-Unavailable abilities are skipped. Zoning, death, and job changes clear primes.
-No controller mappings or shortcut output are changed. See `//gs c a help prime`.
-
-Run the focused regression checks with `lua5.1 tests/prime.lua`.
+`//gs c a prime "Sneak Attack"` queues a job ability to run just before your next manually used weapon skill, so existing WS macros stay unchanged (in a macro: `/console gs c a prime "Sneak Attack"`). Prime several abilities and they run in the order primed; repeat a name to unprime it, `prime clear` drops them all, and `prime status` lists them. Primes are one-shot and are also cleared by zoning, death or a job change.
 
 ## Philosophy
 
