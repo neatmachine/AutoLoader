@@ -709,12 +709,6 @@ local function get_melee_weapon_set_name()
     if type(item) ~= 'table' then return nil end
     local slots = item.slots
     if type(slots) ~= 'table' or not item_has_slot(slots, 'Main') then return nil end
-    if type(item.skill) ~= 'number' or item.skill <= 0 then return nil end
-
-    local skill = res.skills and res.skills[item.skill]
-    if not skill then return nil end
-    -- Hand-to-hand weapons are also Main-only.
-    if (skill.en or skill.english or skill.name) == 'Hand-to-Hand' then return nil end
 
     if item_has_slot(slots, 'Sub') then
         return codex.CORE_SETS.melee.one_handed

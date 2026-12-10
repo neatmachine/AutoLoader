@@ -75,8 +75,8 @@ You can optionally save weapon-style melee layers:
 //gs c auto sets save melee.2h
 //gs c auto sets save melee.dw
 ```
-The equipped main-hand weapon selects `melee.1h` if it can equip in Sub, or
-`melee.2h` if it is Main-only. Hand-to-hand and noncombat items select neither.
+The equipped main-hand item selects `melee.1h` if it can equip in Sub, or
+`melee.2h` if it cannot. Hand-to-hand therefore uses `melee.2h`.
 On normal melee gear refreshes, sets combine in this order:
 ```
 Single wield or shield: melee -> melee.1h
