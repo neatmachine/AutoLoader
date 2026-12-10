@@ -1128,10 +1128,7 @@ end
 local function handle_ready_command(cmd)
     cmd = tostring(cmd or ""):match("^%s*(.-)%s*$")
     cmd = (cmd:match('^"(.*)"$') or cmd):lower()
-    if cmd == "" then
-        log.error('Usage: gs c a ready "<ability or spell>"')
-        return
-    end
+    if cmd == "" then return end
 
     local function matches_name(name)
         return type(name) == "string" and name:lower() == cmd
