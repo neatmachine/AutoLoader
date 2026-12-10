@@ -1131,9 +1131,11 @@ local function handle_ready_command(cmd)
     if cmd == "" then return end
 
     local def = _polling_functions.ready
-    if _ready_actions[cmd] then
+    local registered_name = _ready_actions[cmd]
+    if registered_name then
         _ready_actions[cmd] = nil
         if next(_ready_actions) == nil then poll.unregister(def.key) end
+        utils.echo("Ready: " .. registered_name .. " (Off)")
         return
     end
 
@@ -1152,6 +1154,7 @@ local function handle_ready_command(cmd)
         poll.ensure_registration(def.key, def.interval, def.fn)
     end
     _ready_actions[cmd] = action.en
+    utils.echo("Ready: " .. action.en .. " (On)")
 end
 
 local _help_topics, _help_order = {}, {}

@@ -131,9 +131,11 @@ Named spells assume midcast, named anything else assumes precast. (If you do sav
 //gs c a ready "Warrior's Charge"
 ```
 Names are case-insensitive. Multiple abilities can be monitored at once; repeat a command to stop monitoring that ability.
+Successful registration immediately echoes `Ready: <Ability> (On)`, even on cooldown; removing it echoes `Ready: <Ability> (Off)`.
+These command confirmations are independent of log verbosity.
 Only abilities Windower lists as available can be registered; blood pacts are supported.
 Every 15 seconds, ready abilities print `[AutoLoader] <Ability> Ready` using the normal info log level.
-Abilities on cooldown or without recast data stay silent, and reminders resume when their recast reaches zero.
+Recurring reminders stay silent for abilities on cooldown or without recast data, and resume when their recast reaches zero.
 Reminders pause while logged out or player data is unavailable during zoning. Monitoring resets when the job file unloads (including job changes and GearSwap reloads).
 This command only reports readiness; it never uses an action or changes equipment.
 
