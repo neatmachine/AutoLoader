@@ -304,6 +304,18 @@ local function exp_poll(now)
     end
 end
 
+local _ready_actions = {}
+local function ready_poll()
+    local info = windower.ffxi.get_info()
+    if not info or not info.logged_in or not windower.ffxi.get_player() then return end
+
+    for _, name in pairs(_ready_actions) do
+        if codex.get_ability_recast(name) == 0 then
+            log.info(name .. " Ready")
+        end
+    end
+end
+
 local _polling_functions = {
     movement = {
         key = "movement_polling",
@@ -314,6 +326,11 @@ local _polling_functions = {
         key = "exp_polling",
         interval = 2.0,
         fn = exp_poll
+    },
+    ready = {
+        key = "ready_polling",
+        interval = 15.0,
+        fn = ready_poll
     },
 }
 
@@ -1014,6 +1031,7 @@ function file_unload()
 
     --Unload polls
     poll.clear()
+    _ready_actions = {}
 
     -- Unbind keybinds
     if next(_keybinds) ~= nil then
@@ -1107,6 +1125,35 @@ local function handle_exp_command(cmd)
     cycle_exp_mode()
 end
 
+local function handle_ready_command(cmd)
+    cmd = tostring(cmd or ""):match("^%s*(.-)%s*$")
+    cmd = (cmd:match('^"(.*)"$') or cmd):lower()
+    if cmd == "" then return end
+
+    local def = _polling_functions.ready
+    if _ready_actions[cmd] then
+        _ready_actions[cmd] = nil
+        if next(_ready_actions) == nil then poll.unregister(def.key) end
+        return
+    end
+
+    local function matches_name(name)
+        return type(name) == "string" and name:lower() == cmd
+    end
+
+    local action = res.job_abilities:with("en", matches_name)
+    local abilities = windower.ffxi.get_abilities()
+    if not action or not L(abilities and abilities.job_abilities or {}):contains(action.id) then
+        log.error("Could not find usable ability: " .. cmd)
+        return
+    end
+
+    if next(_ready_actions) == nil then
+        poll.ensure_registration(def.key, def.interval, def.fn)
+    end
+    _ready_actions[cmd] = action.en
+end
+
 local _help_topics, _help_order = {}, {}
 local function Topic(name, def)
     _help_topics[name] = def
@@ -1162,6 +1209,13 @@ Topic('movement', {
     params   = { "<mode> ::= on | off" },
     examples = { "gs c a movement on", "gs c a movement off" },
     dynamic  = function() return "Current: " .. utils.pretty_mode_value(_auto_movement_mode.current) end,
+})
+
+Topic('ready', {
+    title    = 'ready "<ability>"',
+    desc     = "Toggle reminders every 15 seconds while an ability is ready.",
+    usage    = { 'ready "<ability>"' },
+    examples = { "gs c a ready Berserk", "gs c a ready \"Warrior's Charge\"" },
 })
 
 Topic('log', {
@@ -1227,6 +1281,8 @@ function self_command(cmd)
             handle_movement_command(rest2)
         elseif a2 == "exp" then
             handle_exp_command(rest2)
+        elseif a2 == "ready" then
+            handle_ready_command(rest2)
         elseif a2 == "help" then
             handle_help_command(rest2)
         elseif a2 == "status_refresh" then

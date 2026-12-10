@@ -124,6 +124,19 @@ Named spells assume midcast, named anything else assumes precast. (If you do sav
 
 `//gs c a exp` toggles EXP cape polling. Turning it off releases any back-slot lock applied by EXP polling and refreshes your normal status gear.
 
+`//gs c a ready <ability>` toggles recurring readiness reminders for that ability:
+```
+//gs c a ready Berserk
+//gs c a ready "Berserk"
+//gs c a ready "Warrior's Charge"
+```
+Names are case-insensitive. Multiple abilities can be monitored at once; repeat a command to stop monitoring that ability.
+Only abilities Windower lists as available can be registered; blood pacts are supported.
+Every 15 seconds, ready abilities print `[AutoLoader] <Ability> Ready` using the normal info log level.
+Abilities on cooldown or without recast data stay silent, and reminders resume when their recast reaches zero.
+Reminders pause while logged out or player data is unavailable during zoning. Monitoring resets when the job file unloads (including job changes and GearSwap reloads).
+This command only reports readiness; it never uses an action or changes equipment.
+
 ## Philosophy
 
 - **Plain GearSwap tables.** Everything it generates/saves is just a normal set you can open and edit. This makes it immediately portable to existing luas.
