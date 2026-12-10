@@ -12,6 +12,7 @@ local utils                     = require("autoloader-utils")
 local sets                      = require("autoloader-sets")
 local codex                     = require("autoloader-codex")
 local log                       = require("autoloader-logger")
+local prime                     = require("autoloader-prime")
 
 autoloader.default_weapon_id    = 1
 autoloader.lockstyle            = nil
@@ -381,6 +382,7 @@ do
     end
 end
 autoloader.poll = poll
+prime.initialize(poll)
 
 
 local function update_movement_polling()
@@ -900,6 +902,7 @@ before_status_change = autoloader.stub_before_status_change
 autoloader.stub_after_status_change = function() end
 after_status_change = autoloader.stub_after_status_change
 function status_change(new, old)
+    if new == "Dead" or new == "Engaged dead" then prime.reset() end
     local terminate = utils.call_hook("before_status_change", autoloader.stub_before_status_change, new, old)
     if terminate then return end
     log.debug(("Status %s -> %s"):format(old, new))
@@ -938,6 +941,7 @@ before_precast = autoloader.stub_before_precast
 autoloader.stub_after_precast = function() end
 after_precast = autoloader.stub_after_precast
 function precast(spell)
+    if prime.precast(spell) then return end
     local terminate = utils.call_hook("before_precast", autoloader.stub_before_precast, spell)
     if terminate then return end
 
@@ -986,12 +990,24 @@ before_aftercast = autoloader.stub_before_aftercast
 autoloader.stub_after_aftercast = function() end
 after_aftercast = autoloader.stub_after_aftercast
 function aftercast(spell)
+    prime.aftercast(spell)
     local terminate = utils.call_hook("before_aftercast", autoloader.stub_before_aftercast, spell)
     if terminate then return end
 
     autoloader.status_refresh()
 
     utils.call_hook("after_aftercast", autoloader.stub_after_aftercast, spell)
+end
+
+autoloader.stub_before_filtered_action = function() end
+before_filtered_action = autoloader.stub_before_filtered_action
+autoloader.stub_after_filtered_action = function() end
+after_filtered_action = autoloader.stub_after_filtered_action
+function filtered_action(spell)
+    prime.filtered_action(spell)
+    local terminate = utils.call_hook("before_filtered_action", autoloader.stub_before_filtered_action, spell)
+    if terminate then return end
+    utils.call_hook("after_filtered_action", autoloader.stub_after_filtered_action, spell)
 end
 
 autoloader.stub_before_pet_aftercast = function() end
@@ -1012,6 +1028,7 @@ before_file_unload = autoloader.stub_before_file_unload
 function file_unload()
     utils.call_hook("before_file_unload", autoloader.stub_before_file_unload)
 
+    prime.unload()
     --Unload polls
     poll.clear()
 
@@ -1114,6 +1131,14 @@ local function Topic(name, def)
 end
 
 Topic("sets", sets.help_topic)
+
+Topic('prime', {
+    title    = "prime",
+    desc     = "Queue one-shot job abilities before your next manually initiated weapon skill.",
+    usage    = { 'prime "<JA name>"', "prime clear", "prime status" },
+    params   = { "Repeat an ability to toggle it off. Multiple abilities execute in priming order." },
+    examples = { 'gs c a prime "Sneak Attack"', 'gs c a prime "Warrior\'s Charge"', "gs c a prime Warcry" },
+})
 
 Topic('idle', {
     title    = "idle",
@@ -1227,6 +1252,8 @@ function self_command(cmd)
             handle_movement_command(rest2)
         elseif a2 == "exp" then
             handle_exp_command(rest2)
+        elseif a2 == "prime" then
+            prime.handle_command(rest2)
         elseif a2 == "help" then
             handle_help_command(rest2)
         elseif a2 == "status_refresh" then

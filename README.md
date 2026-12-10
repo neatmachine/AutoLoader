@@ -17,6 +17,7 @@ Windower/addons/GearSwap/libs/
   autoloader-codex.lua
   autoloader-utils.lua
   autoloader-logger.lua
+  autoloader-prime.lua
 ```
 
 <img width="620" height="420" alt="image" src="https://github.com/user-attachments/assets/2735a6ec-714a-4fb2-8026-6e722e5241e3" />
@@ -123,6 +124,51 @@ Named spells assume midcast, named anything else assumes precast. (If you do sav
 ```
 
 `//gs c a exp` toggles EXP cape polling. Turning it off releases any back-slot lock applied by EXP polling and refreshes your normal status gear.
+
+## Prime JA
+
+Queue job abilities for your **next manually initiated weapon skill**, without changing your WS macros:
+
+```
+//gs c a prime "Sneak Attack"
+//gs c a prime "Warrior's Charge"
+//gs c a prime Warcry
+//gs c a prime clear
+//gs c a prime status
+```
+
+In an in-game macro, use `/console gs c a prime "Sneak Attack"`.
+Double quotes support multi-word names; single-word names work with or without quotes.
+Only abilities currently learned by your main/subjob combination can be primed; cooldown does not prevent priming.
+
+Multiple primes execute in the order added. Repeating an ability toggles it off; `clear` cancels all
+pending primes and any active sequence. `status` lists pending abilities in execution order.
+Primes do not expire, but zoning, death, job changes, logout, and unloading clear them.
+
+The next WS is held while the queued JAs run through normal GearSwap equipment hooks.
+Each confirmed JA completion is followed by its one-second action lock, then the next JA or
+the **original WS against its original target ID**. Self-targeted JAs use the player; enemy-targeted
+JAs use the captured WS target. Abilities requiring a different target are skipped.
+GearSwap's `aftercast` confirms action completion, while `filtered_action` handles rejected commands.
+GearSwap/server rejection (including cooldown or missing JA-specific requirements) skips that JA;
+a missing response times out after three seconds rather than retrying or blocking the queue.
+Death, incapacitation, target loss, another manual action, or an invalid WS cancels the sequence.
+Repeated WS inputs during a sequence are ignored, and failed/consumed primes are not kept for another WS.
+No WS is selected or initiated without your original WS input.
+
+Chat uses AutoLoader's normal colors and log verbosity: `Primed: <JA name>` when queued,
+`<JA name>` when dispatched through precast, and `Prime Cleared` when manually canceled.
+Successful consumption is silent; unavailable JAs are reported concisely.
+
+`//gs c a help prime` shows command help. Prime JA is command-only; existing controller shortcuts
+are unchanged.
+
+### Regression tests
+
+From the repository root, run `lua5.1 tests/prime.lua` (or `lua tests/prime.lua` with Lua 5.1).
+The standalone harness mocks Windower/GearSwap and exercises commands, equipment hooks, ordered
+completion, timeouts, original-target replay, repeated inputs, and lifecycle cleanup.
+Live-client timing and equipment behavior should also be checked in Windower before combat use.
 
 ## Philosophy
 
