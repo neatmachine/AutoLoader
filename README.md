@@ -133,6 +133,7 @@ Named spells assume midcast, named anything else assumes precast. (If you do sav
 ```
 Names are case-insensitive. Multiple actions can be monitored at once; repeat a command to stop monitoring that action.
 Only abilities Windower lists as available and learned spells usable by your current jobs and levels can be registered; Blue Magic must also be set.
+Main-job gift spells are checked against spent job points.
 An available ability takes priority over a spell with the same name.
 Every 15 seconds, ready actions print `[AutoLoader] <Action> Ready` using the normal info log level.
 Actions on cooldown or without recast data stay silent, and reminders resume when their recast reaches zero.
