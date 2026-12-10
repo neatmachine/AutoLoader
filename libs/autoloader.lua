@@ -304,6 +304,18 @@ local function exp_poll(now)
     end
 end
 
+local _ready_actions = {}
+local function ready_poll()
+    local info = windower.ffxi.get_info()
+    if not info or not info.logged_in or not windower.ffxi.get_player() then return end
+
+    for _, action in pairs(_ready_actions) do
+        if action.get_recast(action.name) == 0 then
+            log.info(action.name .. " Ready")
+        end
+    end
+end
+
 local _polling_functions = {
     movement = {
         key = "movement_polling",
@@ -314,6 +326,11 @@ local _polling_functions = {
         key = "exp_polling",
         interval = 2.0,
         fn = exp_poll
+    },
+    ready = {
+        key = "ready_polling",
+        interval = 15.0,
+        fn = ready_poll
     },
 }
 
@@ -1014,6 +1031,7 @@ function file_unload()
 
     --Unload polls
     poll.clear()
+    _ready_actions = {}
 
     -- Unbind keybinds
     if next(_keybinds) ~= nil then
@@ -1107,6 +1125,41 @@ local function handle_exp_command(cmd)
     cycle_exp_mode()
 end
 
+local function handle_ready_command(cmd)
+    cmd = tostring(cmd or ""):match("^%s*(.-)%s*$")
+    cmd = (cmd:match('^"(.*)"$') or cmd):lower()
+    if cmd == "" then
+        log.error('Usage: gs c a ready "<ability or spell>"')
+        return
+    end
+
+    local function matches_name(name)
+        return type(name) == "string" and name:lower() == cmd
+    end
+
+    local action = res.job_abilities:with("en", matches_name)
+    local get_recast = codex.get_ability_recast
+    if not action then
+        action = res.spells:with("en", matches_name)
+        get_recast = codex.get_spell_recast
+    end
+    if not action then
+        log.error("Could not find ability or spell: " .. cmd)
+        return
+    end
+
+    local def = _polling_functions.ready
+    if _ready_actions[cmd] then
+        _ready_actions[cmd] = nil
+        if next(_ready_actions) == nil then poll.unregister(def.key) end
+    else
+        if next(_ready_actions) == nil then
+            poll.ensure_registration(def.key, def.interval, def.fn)
+        end
+        _ready_actions[cmd] = { name = action.en, get_recast = get_recast }
+    end
+end
+
 local _help_topics, _help_order = {}, {}
 local function Topic(name, def)
     _help_topics[name] = def
@@ -1162,6 +1215,13 @@ Topic('movement', {
     params   = { "<mode> ::= on | off" },
     examples = { "gs c a movement on", "gs c a movement off" },
     dynamic  = function() return "Current: " .. utils.pretty_mode_value(_auto_movement_mode.current) end,
+})
+
+Topic('ready', {
+    title    = 'ready "<ability or spell>"',
+    desc     = "Toggle reminders every 15 seconds while an ability or spell is ready.",
+    usage    = { 'ready "<ability or spell>"' },
+    examples = { "gs c a ready Berserk", 'gs c a ready "Cure IV"' },
 })
 
 Topic('log', {
@@ -1227,6 +1287,8 @@ function self_command(cmd)
             handle_movement_command(rest2)
         elseif a2 == "exp" then
             handle_exp_command(rest2)
+        elseif a2 == "ready" then
+            handle_ready_command(rest2)
         elseif a2 == "help" then
             handle_help_command(rest2)
         elseif a2 == "status_refresh" then

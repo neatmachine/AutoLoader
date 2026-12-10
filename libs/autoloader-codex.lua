@@ -2426,7 +2426,7 @@ end
 
 function codex.get_ability_recast(name)
     local recasts = windower.ffxi.get_ability_recasts()
-    if not recasts or not res or not res.job_abilities then return false end
+    if type(recasts) ~= "table" or not res or not res.job_abilities then return false end
     local ja = res.job_abilities:with("en", name)
     if not ja then return false end
     local id = ja.recast_id
@@ -2435,7 +2435,7 @@ end
 
 function codex.get_spell_recast(name)
     local recasts = windower.ffxi.get_spell_recasts()
-    if not recasts or not res or not res.spells then return false end
+    if type(recasts) ~= "table" or not res or not res.spells then return false end
     local spell = res.spells:with("en", name)
     if not spell then return false end
     return recasts[spell.recast_id]
