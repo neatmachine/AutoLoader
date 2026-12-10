@@ -69,6 +69,25 @@ These are some of the most important ones:
 //gs c auto sets save <magic skill> (elemental | enhancing | enfeebling | etc) (Equipped during spell cast for that school, unless you save a set for the spell itself)
 ```
 
+You can optionally save weapon-style melee layers:
+```
+//gs c auto sets save melee.1h
+//gs c auto sets save melee.2h
+//gs c auto sets save melee.dw
+```
+The equipped main-hand weapon selects `melee.1h` if it can equip in Sub, or
+`melee.2h` if it is Main-only. Hand-to-hand and noncombat items select neither.
+On normal melee gear refreshes, sets combine in this order:
+```
+Single wield or shield: melee -> melee.1h
+Dual wield:            melee -> melee.1h -> melee.dw
+Two-handed:            melee -> melee.2h
+```
+Your selected melee mode (such as `melee.dt` or `melee.acc`) applies afterward,
+followed by weapon-specific sets. Later sets override matching slots; missing
+sets are skipped. The new `melee.1h` and `melee.2h` layers are saved manually,
+not auto-generated.
+
 You can also save a set for any ability or spell by name, and AutoLoader will use it automatically (precast for abilities, midcast for spells)
 ```
 //gs c auto sets save savage blade

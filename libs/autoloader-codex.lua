@@ -19,6 +19,8 @@ codex.CORE_SETS = {
         mdt = "melee.mdt",
         acc = "melee.acc",
         sb = "melee.sb",
+        one_handed = "melee.1h",
+        two_handed = "melee.2h",
         dw = "melee.dw"
     },
     magic = {
