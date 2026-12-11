@@ -976,11 +976,107 @@ function pet_status_change(new, old)
     utils.call_hook("after_pet_status_change", autoloader.stub_after_pet_status_change, new, old)
 end
 
+-- Prime JA: abilities queued with `a prime` run once, in order, just before the next manually used weapon skill.
+-- That weapon skill is held back, then reissued against its original target once the abilities have gone out.
+local PRIME_TICK    = 0.05 -- seconds between sequence steps
+local PRIME_JA_LOCK = 1    -- seconds to wait after a JA before the next action
+local PRIME_TIMEOUT = 3    -- seconds before giving up on an action; GearSwap drops unanswered abilities after 3s
+
+local primed = {}          -- ability names in the order they were primed
+local prime_sequence       -- while running: { ws, target, queue, sent, wait }
+
+local function stop_prime(reason)
+    prime_sequence = nil
+    poll.unregister("prime")
+    if reason then log.error("Prime canceled: " .. reason) end
+end
+
+local function clear_primes()
+    primed = {}
+    stop_prime()
+end
+
+-- Matches against the abilities the player currently has, which covers both "exists" and "available to this job".
+local function find_ja(name)
+    local abilities = windower.ffxi.get_abilities()
+    for _, id in ipairs(abilities and abilities.job_abilities or {}) do
+        local ja = res.job_abilities[id]
+        if ja and ja.en:lower() == name:lower() then return ja end
+    end
+end
+
+local function prime_send(prefix, name, target)
+    prime_sequence.sent = { name = name, target = target }
+    prime_sequence.wait = utils.now() + PRIME_TIMEOUT
+    windower.send_command(('input %s "%s" %d'):format(prefix, name, target))
+end
+
+local function prime_step(now)
+    local s = prime_sequence
+    if now < s.wait then return end
+
+    if s.sent then -- no aftercast arrived for the last action
+        if s.sent.name == s.ws.english then stop_prime("weapon skill did not complete"); return end
+        log.error("Unavailable: " .. s.sent.name)
+        s.sent = nil
+    end
+
+    local mob = windower.ffxi.get_mob_by_id(s.target)
+    if not mob or mob.hpp == 0 then stop_prime("target lost"); return end
+
+    local name = table.remove(s.queue, 1)
+    if not name then prime_send(s.ws.prefix, s.ws.english, s.target); return end
+
+    local ja = find_ja(name)
+    if not ja or (codex.get_ability_recast(ja.en) or 0) > 0 then
+        log.error("Unavailable: " .. name)
+        return
+    end
+    log.info(ja.en)
+    prime_send(ja.prefix, ja.en, ja.targets.Self and player.id or s.target)
+end
+
+-- Returns true when the spell is swallowed, either to start the primed sequence or because one is already running.
+local function prime_precast(spell)
+    local s = prime_sequence
+    if s and s.sent and spell.english == s.sent.name and spell.target.raw == tostring(s.sent.target) then
+        return false -- our own reissued command, which gets normal GearSwap handling
+    end
+    if spell.type ~= "WeaponSkill" or (not s and #primed == 0) then return false end
+
+    if not s then
+        prime_sequence = { ws = spell, target = spell.target.id, queue = primed, wait = 0 }
+        primed = {}
+        poll.ensure_registration("prime", PRIME_TICK, prime_step)
+    end
+    cancel_spell()
+    return true
+end
+
+local function prime_aftercast(spell)
+    local s = prime_sequence
+    if not (s and s.sent and spell.english == s.sent.name) then return end
+    if s.sent.name == s.ws.english then
+        stop_prime()
+    else
+        s.sent, s.wait = nil, utils.now() + PRIME_JA_LOCK
+    end
+end
+
+-- GearSwap only reports status changes to user files for living states, so death needs its own event.
+for _, event in ipairs({ "zone change", "job change" }) do
+    windower.register_event(event, clear_primes)
+end
+windower.register_event("status change", function(new)
+    if new == 2 or new == 3 then clear_primes() end -- Dead, Engaged (dead)
+end)
+
 autoloader.stub_before_precast = function() end
 before_precast = autoloader.stub_before_precast
 autoloader.stub_after_precast = function() end
 after_precast = autoloader.stub_after_precast
 function precast(spell)
+    if prime_precast(spell) then return end
     local terminate = utils.call_hook("before_precast", autoloader.stub_before_precast, spell)
     if terminate then return end
 
@@ -1029,6 +1125,7 @@ before_aftercast = autoloader.stub_before_aftercast
 autoloader.stub_after_aftercast = function() end
 after_aftercast = autoloader.stub_after_aftercast
 function aftercast(spell)
+    prime_aftercast(spell)
     local terminate = utils.call_hook("before_aftercast", autoloader.stub_before_aftercast, spell)
     if terminate then return end
 
@@ -1240,6 +1337,15 @@ Topic('movement', {
     dynamic  = function() return "Current: " .. utils.pretty_mode_value(_auto_movement_mode.current) end,
 })
 
+Topic('prime', {
+    title    = "prime",
+    desc     = "Queue job abilities to run just before your next weapon skill.",
+    usage    = { 'prime "<ability>"', "prime clear", "prime status" },
+    params   = { "<ability> ::= any job ability you currently have. Repeat it to unprime." },
+    examples = { 'gs c a prime "Sneak Attack"', "gs c a prime Warcry", "gs c a prime clear" },
+    dynamic  = function() return "Primes are one-shot and clear on zone, death or job change." end,
+})
+
 Topic('ready', {
     title    = 'ready "<ability>"',
     desc     = "Toggle reminders every 15 seconds while an ability is ready.",
@@ -1282,6 +1388,30 @@ local function handle_help_command(cmd)
     end
 end
 
+local function handle_prime_command(cmd)
+    local typed = (cmd or ""):gsub('"', ""):match("^%s*(.-)%s*$")
+    if typed == "" then
+        handle_help_command("prime")
+    elseif typed:lower() == "clear" then
+        clear_primes()
+        log.info("Prime Cleared")
+    elseif typed:lower() == "status" then
+        log.info("Primed: " .. (#primed > 0 and table.concat(primed, ", ") or "None"))
+    else
+        local ja = find_ja(typed)
+        if not ja then log.error("Unavailable: " .. typed); return end
+        for i, name in ipairs(primed) do
+            if name == ja.en then
+                table.remove(primed, i)
+                log.info("Prime Cleared")
+                return
+            end
+        end
+        primed[#primed + 1] = ja.en
+        log.info("Primed: " .. ja.en)
+    end
+end
+
 autoloader.stub_before_self_command = function() end
 before_self_command = autoloader.stub_before_self_command
 function self_command(cmd)
@@ -1310,6 +1440,8 @@ function self_command(cmd)
             handle_movement_command(rest2)
         elseif a2 == "exp" then
             handle_exp_command(rest2)
+        elseif a2 == "prime" then
+            handle_prime_command(rest2)
         elseif a2 == "ready" then
             handle_ready_command(rest2)
         elseif a2 == "help" then

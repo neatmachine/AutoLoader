@@ -143,6 +143,8 @@ Named spells assume midcast, named anything else assumes precast. (If you do sav
 
 `//gs c a exp` toggles EXP cape polling. Turning it off releases any back-slot lock applied by EXP polling and refreshes your normal status gear.
 
+`//gs c a prime "Sneak Attack"` queues a job ability to run just before your next manually used weapon skill, so existing WS macros stay unchanged (in a macro: `/console gs c a prime "Sneak Attack"`). Prime several abilities and they run in the order primed; repeat a name to unprime it, `prime clear` drops them all, and `prime status` lists them. Primes are one-shot and are also cleared by zoning, death or a job change.
+
 `//gs c a ready <ability>` toggles recurring readiness reminders for that ability:
 ```
 //gs c a ready Berserk
