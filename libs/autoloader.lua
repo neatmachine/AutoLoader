@@ -1213,11 +1213,11 @@ local function handle_rpt_command(cmd)
     if cmd == "" or cmd:lower() == "off" then
         _rpt_command = nil
         poll.unregister(def.key)
-        utils.echo("Repeat: Off")
+        log.info("Repeat Off")
     else
         _rpt_command = cmd
         poll.ensure_registration(def.key, def.interval, def.fn)
-        utils.echo("Repeat: On")
+        log.info("Repeat On")
     end
 end
 
@@ -1286,11 +1286,12 @@ Topic('ready', {
 })
 
 Topic('rpt', {
-    title    = "rpt [<command> | off]",
+    title    = "rpt | repeat [<command> | off]",
     desc     = "Repeat a command; omit the command or use off to stop.",
-    usage    = { "rpt", "rpt <command>", "rpt off" },
+    usage    = { "rpt", "rpt <command>", "rpt off", "repeat", "repeat <command>", "repeat off" },
     examples = { "gs c a rpt /ma \"Dia\" <t>", "gs c a rpt off" },
 })
+_help_topics["repeat"] = _help_topics.rpt
 
 Topic('log', {
     title    = "log",
@@ -1357,7 +1358,7 @@ function self_command(cmd)
             handle_exp_command(rest2)
         elseif a2 == "ready" then
             handle_ready_command(rest2)
-        elseif a2 == "rpt" then
+        elseif a2 == "rpt" or a2 == "repeat" then
             handle_rpt_command(rest2)
         elseif a2 == "help" then
             handle_help_command(rest2)

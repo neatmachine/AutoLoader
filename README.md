@@ -153,6 +153,8 @@ Named spells assume midcast, named anything else assumes precast. (If you do sav
 //gs c a rpt off
 ```
 Only one command repeats at a time; starting another replaces it. Use `rpt` or `rpt off` to stop.
+`repeat` is an alias for `rpt`.
+Starting and stopping print `[AutoLoader] Repeat On` and `[AutoLoader] Repeat Off` using the normal info log level.
 Repeating uses alternating 3- and 5-second delay thresholds, checked every 3 seconds, so timing is approximate and the first attempt is delayed.
 It does not check action readiness. Repeating resets when the job file unloads (including job changes and GearSwap reloads).
 
