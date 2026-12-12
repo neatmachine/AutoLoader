@@ -73,6 +73,36 @@ function autoloader.unlock(set)
     end
 end
 
+local function clear_lock()
+    autoloader.unlock(_locked_set)
+    _locked_set_name, _locked_set = nil, nil
+    autoloader.status_refresh()
+    utils.echo("Lock: Off")
+end
+
+local function apply_lock(name, set)
+    if type(set) ~= "table" then
+        log.error("Could not find set: " .. name)
+        return
+    end
+
+    local lock_set = {}
+    for slot, item in pairs(set_combine(set)) do
+        if has_equipment(item) then lock_set[slot] = item end
+    end
+    if next(lock_set) == nil then
+        log.error("Set has no equipment to lock: " .. name)
+        return
+    end
+
+    autoloader.unlock(_locked_set)
+    _locked_set_name, _locked_set = name, lock_set
+    autoloader.equip_lock(_locked_set)
+    autoloader.status_refresh()
+    utils.echo("Lock: " .. name)
+    return lock_set
+end
+
 function autoloader.equip_clean(set)
     if set then
         local current_set = player.equipment
@@ -194,8 +224,14 @@ local function movement_poll(now)
     end
 end
 
-local exp_mode = false
+local exp_lock = nil
 local _last_exp_check = nil
+
+local function release_exp_lock()
+    if exp_lock and exp_lock == _locked_set then clear_lock() end
+    exp_lock = nil
+end
+
 local function exp_poll(now)
     if _last_exp_check == nil or now - _last_exp_check > 2 then
         _last_exp_check = now
@@ -207,22 +243,12 @@ local function exp_poll(now)
     if not monsterToCheck or monsterToCheck.hpp >= 33 then
         monsterToCheck = windower.ffxi.get_mob_by_target('t')
     end
-    if monsterToCheck then -- Sanity Check
-        if monsterToCheck.hpp < 33 then     --Check mobs HP Percentage if below 33 then equip CP cape
-            if not exp_mode then
-                autoloader.equip_clean({ back = "Mecistopins Mantle" })
-                disable("back") --Lock back
-                exp_mode = true
-            end
-        elseif exp_mode then
-            enable("back")     --Else make sure the back is enabled
-            exp_mode = false
-            autoloader.status_refresh()
+    if monsterToCheck and monsterToCheck.hpp < 33 then
+        if not exp_lock then
+            exp_lock = apply_lock("exp", { back = "Mecistopins Mantle" })
         end
-    elseif exp_mode then
-        enable("back")     --Else make sure the back is enabled
-        exp_mode = false
-        autoloader.status_refresh()
+    else
+        release_exp_lock()
     end
 end
 
@@ -364,11 +390,7 @@ local function update_exp_polling()
         autoloader.poll.ensure_registration(exp_poll_def.key, exp_poll_def.interval, exp_poll_def.fn)
     else
         autoloader.poll.unregister(exp_poll_def.key)
-        if exp_mode then
-            enable("back")
-            exp_mode = false
-            autoloader.status_refresh()
-        end
+        release_exp_lock()
         log.debug("Unregistered " .. exp_poll_def.key)
     end
 end
@@ -1024,33 +1046,11 @@ local function handle_lock_command(cmd)
     end
 
     if name == _locked_set_name then
-        autoloader.unlock(_locked_set)
-        _locked_set_name, _locked_set = nil, nil
-        autoloader.status_refresh()
-        utils.echo("Lock: Off")
+        clear_lock()
         return
     end
 
-    local set = sets.get(name)
-    if type(set) ~= "table" then
-        log.error("Could not find set: " .. name)
-        return
-    end
-
-    local lock_set = {}
-    for slot, item in pairs(set_combine(set)) do
-        if has_equipment(item) then lock_set[slot] = item end
-    end
-    if next(lock_set) == nil then
-        log.error("Set has no equipment to lock: " .. name)
-        return
-    end
-
-    autoloader.unlock(_locked_set)
-    _locked_set_name, _locked_set = name, lock_set
-    autoloader.equip_lock(_locked_set)
-    autoloader.status_refresh()
-    utils.echo("Lock: " .. name)
+    apply_lock(name, sets.get(name))
 end
 
 local function handle_log_command(cmd)
@@ -1200,9 +1200,16 @@ Topic("sets", sets.help_topic)
 Topic('lock', {
     title    = "lock <set>",
     desc     = "Toggle a named set lock; another set replaces it. Empty slots stay unlocked.",
-    usage    = { "lock <set>" },
-    examples = { "gs c a lock th", "gs c a lock learning" },
+    usage    = { "lock <set>", "unlock" },
+    examples = { "gs c a lock th", "gs c a lock learning", "gs c a unlock" },
     dynamic  = function() return "Current: " .. (_locked_set_name or "Off") end,
+})
+
+Topic('unlock', {
+    title    = "unlock",
+    desc     = "Clear the current named set lock.",
+    usage    = { "unlock" },
+    examples = { "gs c a unlock" },
 })
 
 Topic('idle', {
@@ -1318,6 +1325,8 @@ function self_command(cmd)
             handle_log_command(rest2)
         elseif a2 == "lock" then
             handle_lock_command(rest2)
+        elseif a2 == "unlock" then
+            clear_lock()
         elseif a2 == "sets" then
             sets.handle_sets_command(rest2)
         elseif a2 == "idle" then

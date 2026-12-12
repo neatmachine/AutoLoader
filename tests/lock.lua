@@ -4,6 +4,14 @@ package.preload["Modes"] = function()
     function M(values)
         values.current = values[1]
         function values:set(value) self.current = value end
+        function values:cycle()
+            for i, value in ipairs(self) do
+                if self.current == value then
+                    self.current = self[i % #self + 1]
+                    return
+                end
+            end
+        end
         return values
     end
     return M
@@ -43,6 +51,8 @@ local saved_sets = {
     ring = { left_ring = "Swap Ring" },
     ranged_weapon = { range = "Lock Gun" },
     aliased_weapon = { ranged = "Alias Bow", ear1 = "Alias Earring" },
+    cape = { back = "User Cape" },
+    exp = { back = "User EXP Cape" },
     warriors_charge = { feet = "Ability Feet" },
     blank = { head = "", body = empty, hands = { name = "" }, feet = "EMPTY" },
 }
@@ -77,6 +87,8 @@ package.preload["resources"] = function()
 end
 
 local disabled, pending, blocked, equipment, messages = {}, {}, {}, {}, {}
+local now, target, prerender = 0, nil, nil
+socket = { gettime = function() return now end }
 local slot_aliases = { ranged = "range", ear1 = "left_ear" }
 for _, slot in ipairs({
     "main", "sub", "range", "ammo", "head", "body", "hands", "legs",
@@ -116,6 +128,18 @@ function equip(set)
 end
 
 windower = {
+    ffxi = {
+        get_mob_by_target = function() return target end,
+    },
+    register_event = function(event, handler)
+        assert(event == "prerender" and not prerender)
+        prerender = handler
+        return 1
+    end,
+    unregister_event = function(id)
+        assert(id == 1)
+        prerender = nil
+    end,
     add_to_chat = function(_, message)
         messages[#messages + 1] = message:gsub("\31.", "")
     end,
@@ -138,6 +162,15 @@ local function command(text)
     messages = {}
     pending = {} -- GearSwap clears its equip list when an event starts
     self_command(text)
+    flush()
+end
+
+local function poll_exp(monster)
+    target = monster
+    now = now + 3
+    messages, pending = {}, {}
+    assert(prerender, "EXP polling should be registered")
+    prerender()
     flush()
 end
 
@@ -227,13 +260,73 @@ expect_message("Lock: Off")
 assert(not disabled.range and equipment.range == "Idle Bow")
 assert(not disabled.left_ear and equipment.left_ear == "Idle Earring")
 
+command("a lock th")
+expect_message("Lock: th")
+command("a exp")
+expect_message("EXP Polling: On")
+poll_exp({ hpp = 32 })
+expect_message("Lock: exp")
+assert(not disabled.head and not disabled.hands)
+assert(equipment.head == "Idle Head" and equipment.hands == "Idle Hands")
+assert(disabled.back and equipment.back == "Mecistopins Mantle")
+assert(disabled.ammo and equipment.ammo == "Manual Ammo")
+poll_exp({ hpp = 20 })
+assert(#messages == 0, "An active EXP lock should not echo again")
+assert(disabled.back and equipment.back == "Mecistopins Mantle")
+poll_exp({ hpp = 33 })
+expect_message("Lock: Off")
+assert(not disabled.back and equipment.back == "Idle Back")
+
+poll_exp({ hpp = 32 })
+expect_message("Lock: exp")
+command("a unlock")
+expect_message("Lock: Off")
+assert(not disabled.back and equipment.back == "Idle Back")
+command("a lock exp")
+expect_message("Lock: exp")
+assert(disabled.back and equipment.back == "User EXP Cape")
+poll_exp(nil)
+assert(#messages == 0, "EXP cleanup must preserve a newer lock with the same name")
+assert(disabled.back and equipment.back == "User EXP Cape")
+
+poll_exp({ hpp = 32 })
+expect_message("Lock: exp")
+assert(disabled.back and equipment.back == "Mecistopins Mantle")
+command("a lock cape")
+expect_message("Lock: cape")
+command("a exp")
+expect_message("EXP Polling: Off")
+assert(disabled.back and equipment.back == "User Cape")
+assert(autoloader.poll.count() == 0 and not prerender)
+
+command("a exp")
+expect_message("EXP Polling: On")
+poll_exp({ hpp = 32 })
+expect_message("Lock: exp")
+command("a exp")
+assert(#messages == 2 and messages[1] == "EXP Polling: Off" and messages[2] == "Lock: Off")
+assert(not disabled.back and equipment.back == "Idle Back")
+assert(disabled.ammo and equipment.ammo == "Manual Ammo")
+assert(autoloader.poll.count() == 0 and not prerender)
+
 log.mode:set("off")
 command("a lock th")
 expect_message("Lock: th")
 expect_th_lock()
-command("a lock th")
+command("a unlock")
 expect_message("Lock: Off")
 assert(not disabled.head and not disabled.hands)
+assert(equipment.head == "Idle Head" and equipment.hands == "Idle Hands")
+assert(disabled.ammo and equipment.ammo == "Manual Ammo")
+command("auto unlock")
+expect_message("Lock: Off")
+assert(not disabled.head and not disabled.hands and disabled.ammo)
+command("autoloader lock th")
+expect_message("Lock: th")
+expect_th_lock()
+command("autoloader unlock")
+expect_message("Lock: Off")
+assert(not disabled.head and not disabled.hands and disabled.ammo)
 log.mode:set("info")
 
 local legacy_set = { head = "Legacy Head", body = empty, left_ring = "Legacy Ring" }

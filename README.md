@@ -151,12 +151,16 @@ Named spells assume midcast, named anything else assumes precast. (If you do sav
 
 `//gs c a lock <set>` equips and locks the non-empty pieces in any named set, on any job.
 For example, `//gs c a lock th` echoes `Lock: th`; repeating it unlocks the set and echoes `Lock: Off`.
+`//gs c a unlock` clears the current named set lock and echoes `Lock: Off`, even if nothing is locked.
 Locking a different set replaces the previous lock and echoes only the new lock, without an intermediate `Off`.
 Unspecified and empty slots remain unlocked and continue swapping normally.
 These confirmations are independent of log verbosity. Locks reset when the job file unloads.
 The existing `th` and BLU `learning` commands remain available.
 
-`//gs c a exp` toggles EXP cape polling. Turning it off releases any back-slot lock applied by EXP polling and refreshes your normal status gear.
+`//gs c a exp` toggles EXP cape polling. Below 33% target HP, polling locks Mecistopins Mantle
+using the same single-lock mechanism, replacing the previous lock and echoing `Lock: exp`.
+Releasing the cape lock echoes `Lock: Off` and refreshes your normal status gear.
+Turning polling off also releases its cape lock, but EXP cleanup never clears a newer lock you selected.
 
 `//gs c utsu` or `//gs c utsusemi` uses the existing `common_job.auto_utsusemi` helper on every bundled job.
 It prefers Ni, falls back to Ichi when ready, and skips casting with three or more shadows.
