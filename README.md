@@ -45,6 +45,7 @@ Rename your file to YourCharacter_JOB
 
 The bundled job files automatically use a Remedy for paralysis or Echo Drops when casting while silenced, then retry the action.
 This includes magic cast through a support job. Keep the consumables in your inventory.
+Missing consumables are reported without automatic recovery cancelling or retrying the action.
 
 <img width="602" height="156" alt="image" src="https://github.com/user-attachments/assets/cf337fe8-83a7-4f13-8885-245668815f0b" />
 

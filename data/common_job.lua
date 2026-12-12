@@ -533,8 +533,29 @@ function common_job.auto_debuff_removal()
     return true
 end
 
+local function has_recovery_item(name)
+    local items = windower.ffxi.get_items()
+    local inventory = items and items.inventory
+    if type(inventory) ~= "table" or type(inventory.max) ~= "number" then
+        log.error("Could not read inventory for automatic " .. name .. ".")
+        return false
+    end
+
+    for slot = 1, inventory.max do
+        local entry = inventory[slot]
+        if type(entry) == "table" and entry.count and entry.count > 0 then
+            local item = res.items[entry.id]
+            if item and item.en == name then return true end
+        end
+    end
+
+    log.error(name .. " is not available in inventory.")
+    return false
+end
+
 function common_job.auto_echo_drops(spell)
     if spell.action_type == "Magic" and (buffactive["Silence"] or buffactive["silence"]) then
+        if not has_recovery_item("Echo Drops") then return false end
         cancel_spell()
         windower.send_command("input /item \"Echo Drops\" <me>;wait 1.2;input /ma \"" ..
             spell.english .. "\" " .. spell.target.raw)
@@ -546,6 +567,7 @@ end
 function common_job.auto_remedy(spell)
     if spell.prefix == "/item" then return false end
     if buffactive["Paralysis"] or buffactive["paralysis"] then
+        if not has_recovery_item("Remedy") then return false end
         cancel_spell()
         local command = spell.prefix
         if spell.action_type ~= "Ranged Attack" then
