@@ -2,8 +2,6 @@ local autoloader = require("autoloader")
 local common_job = require("common_job")
 local codex = require("autoloader-codex")
 local log = require("autoloader-logger")
-local utils = require("autoloader-utils")
-local autosets = require("autoloader-sets")
 autoloader.auto_movement = "on"
 
 function before_get_sets()
@@ -31,23 +29,6 @@ function before_get_sets()
     --autoloader.register_melee_mode("th", "Treasure Hunter")
 end
 
-local _th_mode = M { "off", "on" }
-
-local function toggle_th()
-    _th_mode:cycle()
-    local current = _th_mode.current
-    utils.echo("Treasure Hunter: " .. utils.pretty_mode_value(current))
-    local th_set = autosets.get("th")
-    if th_set then
-        if current == "on" then
-            autoloader.equip_lock(th_set)
-        else
-            autoloader.unlock(th_set)
-            autoloader.status_refresh()
-        end
-    end
-end
-
 function before_precast(spell)
     local terminate = common_job.auto_remedy(spell)
     if terminate == true then return true end
@@ -61,7 +42,7 @@ function before_self_command(cmd)
     a1 = (a1 or ""):lower()
 
     if a1 == "th" then
-        toggle_th()
+        autoloader.toggle_lock("th")
         return true
     end
 

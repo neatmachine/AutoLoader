@@ -3,11 +3,8 @@ local codex = require("autoloader-codex")
 local common_job = require("common_job")
 local log = require("autoloader-logger")
 local auto_sets = require("autoloader-sets")
-local utils = require("autoloader-utils")
-include("Modes")
 
 autoloader.auto_movement = "on"
-local _learning_mode = M { "off", "on" }
 
 function before_get_sets()
     -- R1+Up = ^F7
@@ -61,12 +58,6 @@ function before_precast(spell)
     return false
 end
 
-function after_status_change(new, old)
-    if _learning_mode.current == "on" then
-        autoloader.equip_clean(auto_sets.get("learning"))
-    end
-end
-
 function after_midcast(spell)
     if is_blue_magic(spell) then
         -- Blue Magic
@@ -85,8 +76,7 @@ function before_self_command(cmd)
         common_job.auto_utsusemi()
         return true
     elseif cmd == "learning" then
-        _learning_mode:cycle()
-        utils.echo("Spell Learning: " .. utils.pretty_mode_value(_learning_mode.current))
+        autoloader.toggle_lock("learning")
         return true
     end
 end
