@@ -1173,7 +1173,7 @@ local function handle_exp_command(cmd)
     cycle_exp_mode()
 end
 
-local function handle_ready_command(cmd)
+local function handle_remind_command(cmd)
     cmd = tostring(cmd or ""):match("^%s*(.-)%s*$")
     cmd = (cmd:match('^"(.*)"$') or cmd):lower()
     if cmd == "" then return end
@@ -1278,11 +1278,11 @@ Topic('movement', {
     dynamic  = function() return "Current: " .. utils.pretty_mode_value(_auto_movement_mode.current) end,
 })
 
-Topic('ready', {
-    title    = 'ready "<ability>"',
+Topic('remind', {
+    title    = 'remind "<ability>"',
     desc     = "Toggle reminders every 15 seconds while an ability is ready.",
-    usage    = { 'ready "<ability>"' },
-    examples = { "gs c a ready Berserk", "gs c a ready \"Warrior's Charge\"" },
+    usage    = { 'remind "<ability>"' },
+    examples = { "gs c a remind Berserk", "gs c a remind \"Warrior's Charge\"" },
 })
 
 Topic('rpt', {
@@ -1356,8 +1356,8 @@ function self_command(cmd)
             handle_movement_command(rest2)
         elseif a2 == "exp" then
             handle_exp_command(rest2)
-        elseif a2 == "ready" then
-            handle_ready_command(rest2)
+        elseif a2 == "remind" then
+            handle_remind_command(rest2)
         elseif a2 == "rpt" or a2 == "repeat" then
             handle_rpt_command(rest2)
         elseif a2 == "help" then

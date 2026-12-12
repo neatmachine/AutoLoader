@@ -158,11 +158,11 @@ Starting and stopping print `[AutoLoader] Repeat On` and `[AutoLoader] Repeat Of
 Repeating uses alternating 3- and 5-second delay thresholds, checked every 3 seconds, so timing is approximate and the first attempt is delayed.
 It does not check action readiness. Repeating resets when the job file unloads (including job changes and GearSwap reloads).
 
-`//gs c a ready <ability>` toggles recurring readiness reminders for that ability:
+`//gs c a remind <ability>` toggles recurring readiness reminders for that ability:
 ```
-//gs c a ready Berserk
-//gs c a ready "Berserk"
-//gs c a ready "Warrior's Charge"
+//gs c a remind Berserk
+//gs c a remind "Berserk"
+//gs c a remind "Warrior's Charge"
 ```
 Names are case-insensitive. Multiple abilities can be monitored at once; repeat a command to stop monitoring that ability.
 Successful registration immediately echoes `Ready: <Ability> (On)`, even on cooldown; removing it echoes `Ready: <Ability> (Off)`.
