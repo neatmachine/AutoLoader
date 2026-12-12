@@ -8,20 +8,25 @@ autoloader.auto_movement = "on"
 
 function before_get_sets()
     -- R1+Up = ^F7
-    autoloader.register_keybind("^F7", "input /ja Provoke <stnpc>")
+    autoloader.register_keybind("^F7", "input /ja Tomahawk <stnpc>")
 
     -- R1+Down = ^F8
-    if player and player.sub_job and player.sub_job:lower() == "nin" then
-        autoloader.register_keybind("^F8", "input //gs c utsusemi")
-    end
+    autoloader.register_keybind("^F8", "input /ja Provoke <stnpc>")
 
     -- R1+Left = ^F9
     -- R1+Right = ^F10
 
     -- R1+L1+Up = !F7
+    autoloader.register_keybind("!F7", "input /ja Warcry <me>")
+
     -- R1+L1+Down = !F8
+    autoloader.register_keybind("!F8", "input /ja \"Blood Rage\" <me>")
+
     -- R1+L1+Left = !F9
+    autoloader.register_keybind("!F9", "input /ja Berserk <me>")
+
     -- R1+L1+Right = !F10
+    autoloader.register_keybind("!F10", "input /ja Defender <me>")
 end
 
 function before_self_command(cmd)
