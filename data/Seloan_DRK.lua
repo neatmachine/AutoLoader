@@ -40,10 +40,13 @@ function before_get_sets()
 end
 
 function before_precast(spell)
-    if spell and spell.action_type and spell.action_type:lower() == "magic" then
-        local terminate = common_job.auto_echo_drops(spell)
-        if terminate == true then return true end
+    local terminate = common_job.auto_remedy(spell)
+    if terminate == true then return true end
 
+    terminate = common_job.auto_echo_drops(spell)
+    if terminate == true then return true end
+
+    if spell and spell.action_type and spell.action_type:lower() == "magic" then
         terminate = common_job.auto_recast_downgrade(spell)
         if terminate == true then return true end
 

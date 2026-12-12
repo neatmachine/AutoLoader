@@ -170,13 +170,16 @@ end
 
 local last_release = nil
 function before_precast(spell)
+    local terminate = common_job.auto_remedy(spell)
+    if terminate == true then return true end
+
+    terminate = common_job.auto_echo_drops(spell)
+    if terminate == true then return true end
+
     if spell.english == "Release" then
         last_release = utils.now()
         return false
     end
-
-    local terminate = common_job.auto_echo_drops(spell)
-    if terminate == true then return true end
 
     terminate = common_job.auto_recast_downgrade(spell)
     if terminate == true then return true end

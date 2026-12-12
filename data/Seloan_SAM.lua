@@ -30,6 +30,14 @@ function before_get_sets()
     autoloader.register_keybind("!F10", "input /target <me>;input /recast Hasso;input /ja Hasso <stpc>")
 end
 
+function before_precast(spell)
+    local terminate = common_job.auto_remedy(spell)
+    if terminate == true then return true end
+
+    terminate = common_job.auto_echo_drops(spell)
+    if terminate == true then return true end
+end
+
 function before_self_command(cmd)
     local a1, tail = cmd:match("^(%S+)%s*(.*)$")
     a1 = (a1 or ""):lower()

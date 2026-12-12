@@ -544,16 +544,15 @@ function common_job.auto_echo_drops(spell)
 end
 
 function common_job.auto_remedy(spell)
-    if buffactive["Paralyze"] or buffactive["paralyze"] then
+    if spell.prefix == "/item" then return false end
+    if buffactive["Paralysis"] or buffactive["paralysis"] then
         cancel_spell()
-        if spell.action_type == "Magic" then
-            windower.send_command("input /item \"Remedy\" <me>;wait 1.2;input /ma \"" ..
-                spell.english .. "\" " .. spell.target.raw)
-        elseif spell.action_type == "Ability" then --TODO: Is 'Ability' right here?
-            windower.send_command("input /item \"Remedy\" <me>;wait 1.2;input /ja \"" ..
-                spell.english .. "\" " .. spell.target.raw)
+        local command = spell.prefix
+        if spell.action_type ~= "Ranged Attack" then
+            command = command .. " \"" .. spell.english .. "\""
         end
-
+        windower.send_command("input /item \"Remedy\" <me>;wait 1.2;input " ..
+            command .. " " .. spell.target.raw)
         log.info(("%s (Paralyzed) => Remedy => %s"):format(spell.english, spell.english))
         return true
     end
