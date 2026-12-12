@@ -73,7 +73,7 @@ function autoloader.unlock(set)
     end
 end
 
-local function clear_lock()
+function autoloader.clear_lock()
     autoloader.unlock(_locked_set)
     _locked_set_name, _locked_set = nil, nil
     autoloader.status_refresh()
@@ -101,6 +101,22 @@ local function apply_lock(name, set)
     autoloader.status_refresh()
     utils.echo("Lock: " .. name)
     return lock_set
+end
+
+function autoloader.toggle_lock(name, set)
+    name = utils.sanitize(name)
+    if name == "" then
+        log.error("Set name is required.")
+        return
+    end
+
+    if name == _locked_set_name then
+        autoloader.clear_lock()
+        return
+    end
+
+    if set == nil then set = sets.get(name) end
+    apply_lock(name, set)
 end
 
 function autoloader.equip_clean(set)
@@ -228,7 +244,7 @@ local exp_lock = nil
 local _last_exp_check = nil
 
 local function release_exp_lock()
-    if exp_lock and exp_lock == _locked_set then clear_lock() end
+    if exp_lock and exp_lock == _locked_set then autoloader.clear_lock() end
     exp_lock = nil
 end
 
@@ -1037,7 +1053,7 @@ function file_unload()
     end
 end
 
-function autoloader.toggle_lock(cmd, set)
+local function handle_lock_command(cmd)
     cmd = tostring(cmd or ""):match("^%s*(.-)%s*$")
     local name = utils.sanitize(cmd:match('^"(.*)"$') or cmd)
     if name == "" then
@@ -1045,13 +1061,7 @@ function autoloader.toggle_lock(cmd, set)
         return
     end
 
-    if name == _locked_set_name then
-        clear_lock()
-        return
-    end
-
-    if set == nil then set = sets.get(name) end
-    apply_lock(name, set)
+    autoloader.toggle_lock(name)
 end
 
 local function handle_log_command(cmd)
@@ -1325,9 +1335,9 @@ function self_command(cmd)
         if a2 == "log" then
             handle_log_command(rest2)
         elseif a2 == "lock" then
-            autoloader.toggle_lock(rest2)
+            handle_lock_command(rest2)
         elseif a2 == "unlock" then
-            clear_lock()
+            autoloader.clear_lock()
         elseif a2 == "sets" then
             sets.handle_sets_command(rest2)
         elseif a2 == "idle" then

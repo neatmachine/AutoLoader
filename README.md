@@ -159,6 +159,10 @@ The job-specific `th` (THF/COR), `learning` (BLU), and `luzaf` (COR) commands us
 the same lock system instead of separate modes. They replace each other, echo
 `Lock: <set>`, and can all be cleared with `//gs c a unlock`.
 
+Lua job hooks can use `autoloader.toggle_lock(name, optional_set)` and `autoloader.clear_lock()`.
+The existing `autoloader.equip_lock(set)` and `autoloader.unlock(set)` remain slot-level helpers;
+they do not manage the shared named-lock state.
+
 `//gs c a exp` toggles EXP cape polling. Below 33% target HP, polling locks Mecistopins Mantle
 using the same single-lock mechanism, replacing the previous lock and echoing `Lock: exp`.
 Releasing the cape lock echoes `Lock: Off` and refreshes your normal status gear.

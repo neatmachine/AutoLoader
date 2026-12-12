@@ -349,6 +349,31 @@ expect_message("Lock: Off")
 assert(not disabled.head and not disabled.hands and disabled.ammo)
 log.mode:set("info")
 
+messages = {}
+autoloader.toggle_lock("Warrior's Charge")
+flush()
+expect_message("Lock: warriors_charge")
+assert(disabled.feet and equipment.feet == "Ability Feet")
+for _ = 1, 2 do
+    messages = {}
+    autoloader.clear_lock()
+    flush()
+    expect_message("Lock: Off")
+    assert(not disabled.feet and equipment.feet == "Idle Feet")
+    assert(disabled.ammo and equipment.ammo == "Manual Ammo")
+end
+messages = {}
+autoloader.toggle_lock("Warrior's Charge")
+flush()
+expect_message("Lock: warriors_charge")
+messages = {}
+autoloader.toggle_lock(nil)
+expect_message("[AutoLoader](ERROR) Set name is required.")
+assert(disabled.feet and equipment.feet == "Ability Feet")
+command("a lock \"Warrior's Charge\"")
+expect_message("Lock: Off")
+assert(not disabled.feet and equipment.feet == "Idle Feet")
+
 local legacy_set = { head = "Legacy Head", body = empty, left_ring = "Legacy Ring" }
 autoloader.equip_lock(legacy_set)
 flush()
