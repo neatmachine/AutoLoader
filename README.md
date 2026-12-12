@@ -155,7 +155,9 @@ For example, `//gs c a lock th` echoes `Lock: th`; repeating it unlocks the set 
 Locking a different set replaces the previous lock and echoes only the new lock, without an intermediate `Off`.
 Unspecified and empty slots remain unlocked and continue swapping normally.
 These confirmations are independent of log verbosity. Locks reset when the job file unloads.
-The existing `th` and BLU `learning` commands remain available.
+The job-specific `th` (THF/COR), `learning` (BLU), and `luzaf` (COR) commands use
+the same lock system instead of separate modes. They replace each other, echo
+`Lock: <set>`, and can all be cleared with `//gs c a unlock`.
 
 `//gs c a exp` toggles EXP cape polling. Below 33% target HP, polling locks Mecistopins Mantle
 using the same single-lock mechanism, replacing the previous lock and echoing `Lock: exp`.

@@ -9,8 +9,6 @@ autoloader.auto_movement = "on"
 common_job.init_element("light")
 
 local _auto_dbl_mode = M {"off", "on"}
-local _luzaf_mode = M {"off", "on"}
-local _th_mode = M { "off", "on" }
 
 --_auto_dbl_mode:set("on")
 
@@ -78,33 +76,6 @@ end
 local luzaf_set = {
   left_ring = "Luzaf's Ring",
 }
-local function toggle_luzaf()
-    _luzaf_mode:cycle()
-    local current = _luzaf_mode.current
-    utils.echo("Luzaf's Ring: " .. utils.pretty_mode_value(current))
-
-    if current == "on" then
-        autoloader.equip_lock(luzaf_set)
-    else
-        autoloader.unlock(luzaf_set)
-        autoloader.status_refresh()
-    end
-end
-
-local function toggle_th()
-    _th_mode:cycle()
-    local current = _th_mode.current
-    utils.echo("Treasure Hunter: " .. utils.pretty_mode_value(current))
-    local th_set = autosets.get("th")
-    if th_set then
-        if current == "on" then
-            autoloader.equip_lock(th_set)
-        else
-            autoloader.unlock(th_set)
-            autoloader.status_refresh()
-        end
-    end
-end
 
 function before_self_command(cmd)
     local a1, tail = cmd:match("^(%S+)%s*(.*)$")
@@ -117,12 +88,12 @@ function before_self_command(cmd)
     end
 
     if a1 == "luzaf" then
-        toggle_luzaf()
+        autoloader.toggle_lock("luzaf", luzaf_set)
         return true
     end
 
     if a1 == "th" then
-        toggle_th()
+        autoloader.toggle_lock("th")
         return true
     end
 

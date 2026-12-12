@@ -46,6 +46,7 @@ local saved_sets = {
         neck = { name = "empty" }, waist = false,
     },
     dt = { head = "DT Head", body = "DT Body" },
+    learning = { head = "Learning Head", hands = "Learning Hands", body = empty },
     fastcast = { head = "Cast Head", body = "Cast Body", hands = "Cast Hands" },
     elemental = { head = "Magic Head", body = "Magic Body", hands = "Magic Hands" },
     ring = { left_ring = "Swap Ring" },
@@ -84,6 +85,14 @@ end
 
 package.preload["resources"] = function()
     return {}
+end
+
+package.preload["common_job"] = function()
+    return {
+        init_element = function() end,
+        auto_remedy = function() return false end,
+        auto_echo_drops = function() return false end,
+    }
 end
 
 local disabled, pending, blocked, equipment, messages = {}, {}, {}, {}, {}
@@ -172,6 +181,17 @@ local function poll_exp(monster)
     assert(prerender, "EXP polling should be registered")
     prerender()
     flush()
+end
+
+local function load_job(job)
+    file_unload()
+    for _, hook in ipairs({
+        "before_get_sets", "before_precast", "after_precast", "after_midcast",
+        "after_aftercast", "after_status_change", "before_self_command",
+    }) do
+        _G[hook] = assert(autoloader["stub_" .. hook])
+    end
+    dofile("data/Seloan_" .. job .. ".lua")
 end
 
 local function expect_message(message)
@@ -343,6 +363,78 @@ autoloader.status_refresh()
 flush()
 assert(not disabled.head and not disabled.left_ring)
 assert(equipment.head == "Idle Head" and equipment.left_ring == "Idle Ring")
+
+load_job("THF")
+command("th")
+expect_message("Lock: th")
+expect_th_lock()
+command("a lock th")
+expect_message("Lock: Off")
+assert(not disabled.head and not disabled.hands)
+command("th")
+expect_message("Lock: th")
+expect_th_lock()
+command("a unlock")
+expect_message("Lock: Off")
+assert(not disabled.head and not disabled.hands and disabled.ammo)
+
+load_job("COR")
+command("th")
+expect_message("Lock: th")
+expect_th_lock()
+command("luzaf")
+expect_message("Lock: luzaf")
+assert(not disabled.head and not disabled.hands)
+assert(disabled.left_ring and equipment.left_ring == "Luzaf's Ring")
+command("th")
+expect_message("Lock: th")
+expect_th_lock()
+assert(not disabled.left_ring and equipment.left_ring == "Idle Ring")
+command("luzaf")
+expect_message("Lock: luzaf")
+command("a lock luzaf")
+expect_message("Lock: Off")
+assert(not disabled.left_ring)
+command("luzaf")
+expect_message("Lock: luzaf")
+command("a unlock")
+expect_message("Lock: Off")
+assert(not disabled.left_ring and disabled.ammo)
+
+load_job("BLU")
+command("learning")
+expect_message("Lock: learning")
+assert(disabled.head and equipment.head == "Learning Head")
+assert(disabled.hands and equipment.hands == "Learning Hands")
+assert(not disabled.body and equipment.body == "Idle Body")
+precast(spell)
+flush()
+assert(disabled.head and equipment.head == "Learning Head")
+assert(disabled.hands and equipment.hands == "Learning Hands")
+assert(equipment.body == "Cast Body")
+midcast(spell)
+flush()
+assert(equipment.head == "Learning Head" and equipment.hands == "Learning Hands")
+assert(equipment.body == "Magic Body")
+aftercast(spell)
+flush()
+assert(equipment.head == "Learning Head" and equipment.hands == "Learning Hands")
+command("a unlock")
+expect_message("Lock: Off")
+assert(not disabled.head and not disabled.hands)
+assert(equipment.head == "Idle Head" and equipment.hands == "Idle Hands")
+command("learning")
+expect_message("Lock: learning")
+command("a lock th")
+expect_message("Lock: th")
+expect_th_lock()
+command("learning")
+expect_message("Lock: learning")
+assert(equipment.head == "Learning Head" and equipment.hands == "Learning Hands")
+command("learning")
+expect_message("Lock: Off")
+assert(not disabled.head and not disabled.hands and disabled.ammo)
+assert(equipment.head == "Idle Head" and equipment.hands == "Idle Hands")
 
 command("a lock th")
 expect_th_lock()

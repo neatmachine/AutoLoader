@@ -1037,7 +1037,7 @@ function file_unload()
     end
 end
 
-local function handle_lock_command(cmd)
+function autoloader.toggle_lock(cmd, set)
     cmd = tostring(cmd or ""):match("^%s*(.-)%s*$")
     local name = utils.sanitize(cmd:match('^"(.*)"$') or cmd)
     if name == "" then
@@ -1050,7 +1050,8 @@ local function handle_lock_command(cmd)
         return
     end
 
-    apply_lock(name, sets.get(name))
+    if set == nil then set = sets.get(name) end
+    apply_lock(name, set)
 end
 
 local function handle_log_command(cmd)
@@ -1324,7 +1325,7 @@ function self_command(cmd)
         if a2 == "log" then
             handle_log_command(rest2)
         elseif a2 == "lock" then
-            handle_lock_command(rest2)
+            autoloader.toggle_lock(rest2)
         elseif a2 == "unlock" then
             clear_lock()
         elseif a2 == "sets" then
