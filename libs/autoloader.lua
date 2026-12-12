@@ -33,10 +33,12 @@ local _ranged_mode              = M { ["description"] = "Ranged", "default", "ac
 local _magic_mode               = M { ["description"] = "Magic", "default", "acc", "mb" }
 local _auto_movement_mode       = M { ["description"] = "Movement", "off", "on" }
 local _auto_exp_mode            = M { ["description"] = "Experience Points", "off", "on" }
+local _th_mode                  = M { ["description"] = "Treasure Hunter", "off", "on" }
 
 local _weapons                  = {}
 local _current_weapon_id        = autoloader.default_weapon_id
 local _keybinds                 = {}
+local _th_set                   = nil
 
 autoloader._last_main_job_id    = autoloader._last_main_job_id or nil
 autoloader._last_sub_job_id     = autoloader._last_sub_job_id or nil
@@ -62,6 +64,9 @@ function autoloader.equip_lock(set)
         end
         if set.ammo and set.ammo ~= "" then
             disable("ammo")
+        end
+        if set.head and set.head ~= "" then
+            disable("head")
         end
         if set.body and set.body ~= "" then
             disable("body")
@@ -114,6 +119,9 @@ function autoloader.unlock(set)
         end
         if set.ammo and set.ammo ~= "" then
             enable("ammo")
+        end
+        if set.head and set.head ~= "" then
+            enable("head")
         end
         if set.body and set.body ~= "" then
             enable("body")
@@ -1080,6 +1088,11 @@ function file_unload()
     _ready_actions = {}
     _rpt_command, _last_rpt_run = nil, nil
     _rpt_delay = 3
+    if _th_set then
+        autoloader.unlock(_th_set)
+        _th_set = nil
+        _th_mode:set("off")
+    end
 
     -- Unbind keybinds
     if next(_keybinds) ~= nil then
@@ -1160,6 +1173,26 @@ local function handle_weapon_command(cmd)
     end
 end
 
+local function handle_th_command()
+    local th_set = _th_set or sets.get("th")
+    if not th_set then
+        log.error("Could not find set: th")
+        return
+    end
+
+    _th_mode:cycle()
+    local current = _th_mode.current
+    utils.echo("Treasure Hunter: " .. utils.pretty_mode_value(current))
+    if current == "on" then
+        _th_set = th_set
+        autoloader.equip_lock(th_set)
+    else
+        autoloader.unlock(th_set)
+        _th_set = nil
+        autoloader.status_refresh()
+    end
+end
+
 local function handle_movement_command(cmd)
     if cmd then
         autoloader.set_movement_mode(cmd)
@@ -1178,9 +1211,9 @@ local function handle_remind_command(cmd)
     cmd = (cmd:match('^"(.*)"$') or cmd):lower()
     local def = _polling_functions.ready
     if cmd == "" or cmd == "clear" then
-        _ready_actions = {}
-        poll.unregister(def.key)
-        log.info("Remind Cleared")
+        for name in pairs(_ready_actions) do
+            handle_remind_command(name)
+        end
         return
     end
 
@@ -1188,7 +1221,7 @@ local function handle_remind_command(cmd)
     if registered_name then
         _ready_actions[cmd] = nil
         if next(_ready_actions) == nil then poll.unregister(def.key) end
-        log.info("Remind " .. registered_name .. " Off")
+        utils.echo("Remind " .. registered_name .. ": Off")
         return
     end
 
@@ -1207,7 +1240,7 @@ local function handle_remind_command(cmd)
         poll.ensure_registration(def.key, def.interval, def.fn)
     end
     _ready_actions[cmd] = action.en
-    log.info("Remind " .. action.en .. " On")
+    utils.echo("Remind " .. action.en .. ": On")
 end
 
 local function handle_rpt_command(cmd)
@@ -1218,11 +1251,11 @@ local function handle_rpt_command(cmd)
     if cmd == "" or cmd:lower() == "off" then
         _rpt_command = nil
         poll.unregister(def.key)
-        log.info("Repeat Off")
+        utils.echo("Repeat: Off")
     else
         _rpt_command = cmd
         poll.ensure_registration(def.key, def.interval, def.fn)
-        log.info("Repeat On")
+        utils.echo("Repeat: On")
     end
 end
 
@@ -1290,6 +1323,14 @@ Topic('remind', {
     examples = { "gs c a remind Berserk", "gs c a remind \"Warrior's Charge\"", "gs c a remind clear" },
 })
 
+Topic('th', {
+    title    = "th",
+    desc     = "Toggle locking your saved th set.",
+    usage    = { "th" },
+    examples = { "gs c a th", "gs c th" },
+    dynamic  = function() return "Current: " .. utils.pretty_mode_value(_th_mode.current) end,
+})
+
 Topic('rpt', {
     title    = "rpt | repeat [<command> | off]",
     desc     = "Repeat a command; omit the command or use off to stop.",
@@ -1341,7 +1382,10 @@ function self_command(cmd)
 
     local a1, rest = utils.split_args(cmd)
     if not a1 then return end
-    if a1:lower() == "auto" or a1:lower() == "a" or a1:lower() == "autoloader" then
+    a1 = a1:lower()
+    if a1 == "th" then
+        handle_th_command()
+    elseif a1 == "auto" or a1 == "a" or a1 == "autoloader" then
         local a2, rest2 = utils.split_args(rest)
         if a2 == "log" then
             handle_log_command(rest2)
@@ -1363,6 +1407,8 @@ function self_command(cmd)
             handle_exp_command(rest2)
         elseif a2 == "remind" then
             handle_remind_command(rest2)
+        elseif a2 == "th" then
+            handle_th_command()
         elseif a2 == "rpt" or a2 == "repeat" then
             handle_rpt_command(rest2)
         elseif a2 == "help" then

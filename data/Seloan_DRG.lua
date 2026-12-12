@@ -22,7 +22,7 @@ function before_self_command(cmd)
     a1 = (a1 or ""):lower()
     local a2 = (tail ~= "" and tail) or nil
 
-    if a1 == "utsusemi" then
+    if a1 == "utsu" or a1 == "utsusemi" then
         common_job.auto_utsusemi()
         return true
     end

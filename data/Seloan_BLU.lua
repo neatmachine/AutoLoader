@@ -81,7 +81,7 @@ function after_midcast(spell)
 end
 
 function before_self_command(cmd)
-    if cmd == "utsusemi" then
+    if cmd == "utsu" or cmd == "utsusemi" then
         common_job.auto_utsusemi()
         return true
     elseif cmd == "learning" then

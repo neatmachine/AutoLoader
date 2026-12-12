@@ -31,23 +31,6 @@ function before_get_sets()
     --autoloader.register_melee_mode("th", "Treasure Hunter")
 end
 
-local _th_mode = M { "off", "on" }
-
-local function toggle_th()
-    _th_mode:cycle()
-    local current = _th_mode.current
-    utils.echo("Treasure Hunter: " .. utils.pretty_mode_value(current))
-    local th_set = autosets.get("th")
-    if th_set then
-        if current == "on" then
-            autoloader.equip_lock(th_set)
-        else
-            autoloader.unlock(th_set)
-            autoloader.status_refresh()
-        end
-    end
-end
-
 function before_precast(spell)
     local terminate = common_job.auto_remedy(spell)
     if terminate == true then return true end
@@ -60,12 +43,7 @@ function before_self_command(cmd)
     local a1 = cmd:match("^(%S+)")
     a1 = (a1 or ""):lower()
 
-    if a1 == "th" then
-        toggle_th()
-        return true
-    end
-
-    if a1 == "utsusemi" then
+    if a1 == "utsu" or a1 == "utsusemi" then
         common_job.auto_utsusemi()
         return true
     end
