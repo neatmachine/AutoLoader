@@ -149,6 +149,13 @@ Named spells assume midcast, named anything else assumes precast. (If you do sav
 /gs c a help sets
 ```
 
+`//gs c a lock <set>` equips and locks the non-empty pieces in any named set, on any job.
+For example, `//gs c a lock th` echoes `Lock: th`; repeating it unlocks the set and echoes `Lock: Off`.
+Locking a different set replaces the previous lock and echoes only the new lock, without an intermediate `Off`.
+Unspecified and empty slots remain unlocked and continue swapping normally.
+These confirmations are independent of log verbosity. Locks reset when the job file unloads.
+The existing `th` and BLU `learning` commands remain available.
+
 `//gs c a exp` toggles EXP cape polling. Turning it off releases any back-slot lock applied by EXP polling and refreshes your normal status gear.
 
 `//gs c utsu` or `//gs c utsusemi` uses the existing `common_job.auto_utsusemi` helper on every bundled job.

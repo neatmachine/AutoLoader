@@ -37,6 +37,13 @@ local _auto_exp_mode            = M { ["description"] = "Experience Points", "of
 local _weapons                  = {}
 local _current_weapon_id        = autoloader.default_weapon_id
 local _keybinds                 = {}
+local _locked_set_name, _locked_set = nil, nil
+
+local function has_equipment(item)
+    if item == empty then return false end
+    local name = type(item) == "table" and item.name or item
+    return type(name) == "string" and name ~= "" and name:lower() ~= "empty"
+end
 
 autoloader._last_main_job_id    = autoloader._last_main_job_id or nil
 autoloader._last_sub_job_id     = autoloader._last_sub_job_id or nil
@@ -51,102 +58,17 @@ end
 
 function autoloader.equip_lock(set)
     if set then
-        if set.main and set.main ~= "" then
-            disable("main")
-        end
-        if set.sub and set.sub ~= "" then
-            disable("sub")
-        end
-        if set.ranged and set.ranged ~= "" then
-            disable("ranged")
-        end
-        if set.ammo and set.ammo ~= "" then
-            disable("ammo")
-        end
-        if set.body and set.body ~= "" then
-            disable("body")
-        end
-        if set.hands and set.hands ~= "" then
-            disable("hands")
-        end
-        if set.legs and set.legs ~= "" then
-            disable("legs")
-        end
-        if set.feet and set.feet ~= "" then
-            disable("feet")
-        end
-        if set.back and set.back ~= "" then
-            disable("back")
-        end
-        if set.left_ring and set.left_ring ~= "" then
-            disable("left_ring")
-        end
-        if set.right_ring and set.right_ring ~= "" then
-            disable("right_ring")
-        end
-        if set.left_ear and set.left_ear ~= "" then
-            disable("left_ear")
-        end
-        if set.right_ear and set.right_ear ~= "" then
-            disable("right_ear")
-        end
-        if set.neck and set.neck ~= "" then
-            disable("neck")
-        end
-        if set.waist and set.waist ~= "" then
-            disable("waist")
-        end
-
         autoloader.equip_clean(set)
+        for slot, item in pairs(set_combine(set)) do
+            if has_equipment(item) then disable(slot) end
+        end
     end
 end
 
 function autoloader.unlock(set)
     if set then
-        if set.main and set.main ~= "" then
-            enable("main")
-        end
-        if set.sub and set.sub ~= "" then
-            enable("sub")
-        end
-        if set.ranged and set.ranged ~= "" then
-            enable("ranged")
-        end
-        if set.ammo and set.ammo ~= "" then
-            enable("ammo")
-        end
-        if set.body and set.body ~= "" then
-            enable("body")
-        end
-        if set.hands and set.hands ~= "" then
-            enable("hands")
-        end
-        if set.legs and set.legs ~= "" then
-            enable("legs")
-        end
-        if set.feet and set.feet ~= "" then
-            enable("feet")
-        end
-        if set.back and set.back ~= "" then
-            enable("back")
-        end
-        if set.left_ring and set.left_ring ~= "" then
-            enable("left_ring")
-        end
-        if set.right_ring and set.right_ring ~= "" then
-            enable("right_ring")
-        end
-        if set.left_ear and set.left_ear ~= "" then
-            enable("left_ear")
-        end
-        if set.right_ear and set.right_ear ~= "" then
-            enable("right_ear")
-        end
-        if set.neck and set.neck ~= "" then
-            enable("neck")
-        end
-        if set.waist and set.waist ~= "" then
-            enable("waist")
+        for slot, item in pairs(set_combine(set)) do
+            if has_equipment(item) then enable(slot) end
         end
     end
 end
@@ -1075,6 +997,9 @@ before_file_unload = autoloader.stub_before_file_unload
 function file_unload()
     utils.call_hook("before_file_unload", autoloader.stub_before_file_unload)
 
+    autoloader.unlock(_locked_set)
+    _locked_set_name, _locked_set = nil, nil
+
     --Unload polls
     poll.clear()
     _ready_actions = {}
@@ -1088,6 +1013,44 @@ function file_unload()
             if not ok then log.info("Failed to unbind " .. key) end
         end
     end
+end
+
+local function handle_lock_command(cmd)
+    cmd = tostring(cmd or ""):match("^%s*(.-)%s*$")
+    local name = utils.sanitize(cmd:match('^"(.*)"$') or cmd)
+    if name == "" then
+        log.error("Usage: gs c a lock <set>")
+        return
+    end
+
+    if name == _locked_set_name then
+        autoloader.unlock(_locked_set)
+        _locked_set_name, _locked_set = nil, nil
+        autoloader.status_refresh()
+        utils.echo("Lock: Off")
+        return
+    end
+
+    local set = sets.get(name)
+    if type(set) ~= "table" then
+        log.error("Could not find set: " .. name)
+        return
+    end
+
+    local lock_set = {}
+    for slot, item in pairs(set_combine(set)) do
+        if has_equipment(item) then lock_set[slot] = item end
+    end
+    if next(lock_set) == nil then
+        log.error("Set has no equipment to lock: " .. name)
+        return
+    end
+
+    autoloader.unlock(_locked_set)
+    _locked_set_name, _locked_set = name, lock_set
+    autoloader.equip_lock(_locked_set)
+    autoloader.status_refresh()
+    utils.echo("Lock: " .. name)
 end
 
 local function handle_log_command(cmd)
@@ -1234,6 +1197,14 @@ end
 
 Topic("sets", sets.help_topic)
 
+Topic('lock', {
+    title    = "lock <set>",
+    desc     = "Toggle a named set lock; another set replaces it. Empty slots stay unlocked.",
+    usage    = { "lock <set>" },
+    examples = { "gs c a lock th", "gs c a lock learning" },
+    dynamic  = function() return "Current: " .. (_locked_set_name or "Off") end,
+})
+
 Topic('idle', {
     title    = "idle",
     desc     = "Set or cycle idle mode, which determines gear when not engaged.",
@@ -1345,6 +1316,8 @@ function self_command(cmd)
         local a2, rest2 = utils.split_args(rest)
         if a2 == "log" then
             handle_log_command(rest2)
+        elseif a2 == "lock" then
+            handle_lock_command(rest2)
         elseif a2 == "sets" then
             sets.handle_sets_command(rest2)
         elseif a2 == "idle" then
