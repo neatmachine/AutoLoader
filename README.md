@@ -37,6 +37,10 @@ Check [data/Seloan_DRK.lua](https://github.com/NeatMachine/AutoLoader/blob/main/
 
 For intermediate, [data/Seloan_RDM.lua](https://github.com/NeatMachine/AutoLoader/blob/main/data/Seloan_RDM.lua) is my starter RDM file.
 
+The included `Seloan_*.lua` job files require [data/common_job.lua](data/common_job.lua).
+Copy it into `Windower/addons/GearSwap/data/` alongside your job file, keeping its name unchanged.
+It uses `Modes.lua` from the standard GearSwap libraries.
+
 Rename your file to YourCharacter_JOB
 
 <img width="602" height="156" alt="image" src="https://github.com/user-attachments/assets/cf337fe8-83a7-4f13-8885-245668815f0b" />
