@@ -10,6 +10,7 @@ common_job.init_element("light")
 
 local _auto_dbl_mode = M {"off", "on"}
 local _luzaf_mode = M {"off", "on"}
+local _th_mode = M { "off", "on" }
 
 --_auto_dbl_mode:set("on")
 
@@ -90,6 +91,21 @@ local function toggle_luzaf()
     end
 end
 
+local function toggle_th()
+    _th_mode:cycle()
+    local current = _th_mode.current
+    utils.echo("Treasure Hunter: " .. utils.pretty_mode_value(current))
+    local th_set = autosets.get("th")
+    if th_set then
+        if current == "on" then
+            autoloader.equip_lock(th_set)
+        else
+            autoloader.unlock(th_set)
+            autoloader.status_refresh()
+        end
+    end
+end
+
 function before_self_command(cmd)
     local a1, tail = cmd:match("^(%S+)%s*(.*)$")
     a1 = (a1 or ""):lower()
@@ -102,6 +118,11 @@ function before_self_command(cmd)
 
     if a1 == "luzaf" then
         toggle_luzaf()
+        return true
+    end
+
+    if a1 == "th" then
+        toggle_th()
         return true
     end
 

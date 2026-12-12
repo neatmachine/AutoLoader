@@ -156,10 +156,6 @@ It prefers Ni, falls back to Ichi when ready, and skips casting with three or mo
 You still need the appropriate spells and NIN as your main or support job.
 Existing Utsusemi keybindings do not need to change.
 
-`//gs c a th` or `//gs c th` toggles locking your current job's saved `th` set.
-Save that set with `//gs c a sets save th`. Toggle again to unlock its slots and restore normal status gear.
-Missing sets are reported without enabling the lock. Unloading the job file also releases the lock.
-
 `//gs c a rpt <command>` repeats an input command on any job using AutoLoader:
 ```
 //gs c a rpt /ma "Dia" <t>
