@@ -165,8 +165,9 @@ It does not check action readiness. Repeating resets when the job file unloads (
 //gs c a remind "Warrior's Charge"
 ```
 Names are case-insensitive. Multiple abilities can be monitored at once; repeat a command to stop monitoring that ability.
-Successful registration immediately echoes `Ready: <Ability> (On)`, even on cooldown; removing it echoes `Ready: <Ability> (Off)`.
-These command confirmations are independent of log verbosity.
+Successful registration immediately logs `[AutoLoader] Remind <Ability> On`, even on cooldown; removing it logs `[AutoLoader] Remind <Ability> Off`.
+`//gs c a remind clear` or `//gs c a remind` clears all monitored abilities and logs `[AutoLoader] Remind Cleared`.
+These command confirmations use the normal info log level.
 Only abilities Windower lists as available can be registered; blood pacts are supported.
 Every 15 seconds, ready abilities print `[AutoLoader] <Ability> Ready` using the normal info log level.
 Recurring reminders stay silent for abilities on cooldown or without recast data, and resume when their recast reaches zero.

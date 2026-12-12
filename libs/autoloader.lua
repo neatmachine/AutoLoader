@@ -1176,14 +1176,19 @@ end
 local function handle_remind_command(cmd)
     cmd = tostring(cmd or ""):match("^%s*(.-)%s*$")
     cmd = (cmd:match('^"(.*)"$') or cmd):lower()
-    if cmd == "" then return end
-
     local def = _polling_functions.ready
+    if cmd == "" or cmd == "clear" then
+        _ready_actions = {}
+        poll.unregister(def.key)
+        log.info("Remind Cleared")
+        return
+    end
+
     local registered_name = _ready_actions[cmd]
     if registered_name then
         _ready_actions[cmd] = nil
         if next(_ready_actions) == nil then poll.unregister(def.key) end
-        utils.echo("Ready: " .. registered_name .. " (Off)")
+        log.info("Remind " .. registered_name .. " Off")
         return
     end
 
@@ -1202,7 +1207,7 @@ local function handle_remind_command(cmd)
         poll.ensure_registration(def.key, def.interval, def.fn)
     end
     _ready_actions[cmd] = action.en
-    utils.echo("Ready: " .. action.en .. " (On)")
+    log.info("Remind " .. action.en .. " On")
 end
 
 local function handle_rpt_command(cmd)
@@ -1279,10 +1284,10 @@ Topic('movement', {
 })
 
 Topic('remind', {
-    title    = 'remind "<ability>"',
-    desc     = "Toggle reminders every 15 seconds while an ability is ready.",
-    usage    = { 'remind "<ability>"' },
-    examples = { "gs c a remind Berserk", "gs c a remind \"Warrior's Charge\"" },
+    title    = 'remind ["<ability>" | clear]',
+    desc     = "Toggle 15-second readiness reminders; omit the ability or use clear to clear all.",
+    usage    = { "remind", 'remind "<ability>"', "remind clear" },
+    examples = { "gs c a remind Berserk", "gs c a remind \"Warrior's Charge\"", "gs c a remind clear" },
 })
 
 Topic('rpt', {
