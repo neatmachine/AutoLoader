@@ -45,10 +45,11 @@ local function is_blue_magic(spell)
 end
 
 function before_precast(spell)
-    if spell and spell.action_type and spell.action_type:lower() == "magic" then
-        local terminate = common_job.auto_echo_drops(spell)
-        if terminate == true then return true end
-    end
+    local terminate = common_job.auto_remedy(spell)
+    if terminate == true then return true end
+
+    terminate = common_job.auto_echo_drops(spell)
+    if terminate == true then return true end
 
     if is_blue_magic(spell) then
         if codex.BLUE_MAGIC.UNBRIDLED_SPELLS:contains(spell.english) and not buffactive["Unbridled Learning"] and codex.get_ability_recast("Unbridled Learning") == 0 and not buffactive["Unbridled Wisdom"] then
@@ -80,7 +81,7 @@ function after_midcast(spell)
 end
 
 function before_self_command(cmd)
-    if cmd == "utsusemi" then
+    if cmd == "utsu" or cmd == "utsusemi" then
         common_job.auto_utsusemi()
         return true
     elseif cmd == "learning" then

@@ -98,37 +98,6 @@ do
     end
 end
 
-local is_rpt = true
-local last_run = nil
-function common_job.handle_repeat(cmd)
-    autoloader.poll.unregister("rpt")
-
-    if cmd == "off" then return end
-
-    local delay_s = 3
-    autoloader.poll.ensure_registration("rpt", delay_s, function(now)
-        if not is_rpt then return end
-
-        if last_run == nil then
-            last_run = now
-            return
-        end
-        if now - last_run > delay_s then
-            last_run = now
-            if delay_s == 5 then
-                delay_s = 3
-                windower.send_command("input " .. cmd)
-                return
-            end
-            if delay_s == 3 then
-                delay_s = 5
-                windower.send_command("input " .. cmd)
-                return
-            end
-        end
-    end)
-end
-
 local utsu_ni_id       = utsusemi_ni_id or codex.get_spell_name("Utsusemi: Ni")
 local utsu_ichi_id     = utsusemi_ichi_id or codex.get_spell_name("Utsusemi: Ichi")
 local COPY_IMAGE_NAMES = { 'Copy Image', 'Copy Image (2)', 'Copy Image (3)', 'Copy Image (4)' }
@@ -564,8 +533,29 @@ function common_job.auto_debuff_removal()
     return true
 end
 
+local function has_recovery_item(name)
+    local items = windower.ffxi.get_items()
+    local inventory = items and items.inventory
+    if type(inventory) ~= "table" or type(inventory.max) ~= "number" then
+        log.error("Could not read inventory for automatic " .. name .. ".")
+        return false
+    end
+
+    for slot = 1, inventory.max do
+        local entry = inventory[slot]
+        if type(entry) == "table" and entry.count and entry.count > 0 then
+            local item = res.items[entry.id]
+            if item and item.en == name then return true end
+        end
+    end
+
+    log.error(name .. " is not available in inventory.")
+    return false
+end
+
 function common_job.auto_echo_drops(spell)
     if spell.action_type == "Magic" and (buffactive["Silence"] or buffactive["silence"]) then
+        if not has_recovery_item("Echo Drops") then return false end
         cancel_spell()
         windower.send_command("input /item \"Echo Drops\" <me>;wait 1.2;input /ma \"" ..
             spell.english .. "\" " .. spell.target.raw)
@@ -575,16 +565,16 @@ function common_job.auto_echo_drops(spell)
 end
 
 function common_job.auto_remedy(spell)
-    if buffactive["Paralyze"] or buffactive["paralyze"] then
+    if spell.prefix == "/item" then return false end
+    if buffactive["Paralysis"] or buffactive["paralysis"] then
+        if not has_recovery_item("Remedy") then return false end
         cancel_spell()
-        if spell.action_type == "Magic" then
-            windower.send_command("input /item \"Remedy\" <me>;wait 1.2;input /ma \"" ..
-                spell.english .. "\" " .. spell.target.raw)
-        elseif spell.action_type == "Ability" then --TODO: Is 'Ability' right here?
-            windower.send_command("input /item \"Remedy\" <me>;wait 1.2;input /ja \"" ..
-                spell.english .. "\" " .. spell.target.raw)
+        local command = spell.prefix
+        if spell.action_type ~= "Ranged Attack" then
+            command = command .. " \"" .. spell.english .. "\""
         end
-
+        windower.send_command("input /item \"Remedy\" <me>;wait 1.2;input " ..
+            command .. " " .. spell.target.raw)
         log.info(("%s (Paralyzed) => Remedy => %s"):format(spell.english, spell.english))
         return true
     end

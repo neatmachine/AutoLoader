@@ -38,6 +38,14 @@ function before_get_sets()
     -- R1+L1+Right = !F10
 end
 
+function before_precast(spell)
+    local terminate = common_job.auto_remedy(spell)
+    if terminate == true then return true end
+
+    terminate = common_job.auto_echo_drops(spell)
+    if terminate == true then return true end
+end
+
 function after_precast(spell)
     if spell and spell.type and spell.type == 'CorsairRoll' then
         autoloader.equip_clean(autosets.get("phantom_roll"))
@@ -103,7 +111,7 @@ function before_self_command(cmd)
     a1 = (a1 or ""):lower()
     local a2 = (tail ~= "" and tail) or nil
 
-    if a1 == "utsusemi" then
+    if a1 == "utsu" or a1 == "utsusemi" then
         common_job.auto_utsusemi()
         return true
     end

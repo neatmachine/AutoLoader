@@ -75,10 +75,7 @@ end
 
 function logger.error(msg)
   if _verbosity_level[logger.mode.current] >= _verbosity_level[logger.VERBOSITY .ERROR] then
-    local ok, err = format_message(_verbosity_display[logger.VERBOSITY .ERROR], msg, 39)
-    if not ok then
-      print(err)
-    end
+    format_message(_verbosity_display[logger.VERBOSITY .ERROR], msg, 39)
   end
 end
 

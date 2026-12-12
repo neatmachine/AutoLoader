@@ -43,6 +43,10 @@ It uses `Modes.lua` from the standard GearSwap libraries.
 
 Rename your file to YourCharacter_JOB
 
+The bundled job files automatically use a Remedy for paralysis or Echo Drops when casting while silenced, then retry the action.
+This includes magic cast through a support job. Keep the consumables in your inventory.
+Missing consumables are reported without automatic recovery cancelling or retrying the action.
+
 <img width="602" height="156" alt="image" src="https://github.com/user-attachments/assets/cf337fe8-83a7-4f13-8885-245668815f0b" />
 
 
@@ -147,15 +151,32 @@ Named spells assume midcast, named anything else assumes precast. (If you do sav
 
 `//gs c a exp` toggles EXP cape polling. Turning it off releases any back-slot lock applied by EXP polling and refreshes your normal status gear.
 
-`//gs c a ready <ability>` toggles recurring readiness reminders for that ability:
+`//gs c utsu` or `//gs c utsusemi` uses the existing `common_job.auto_utsusemi` helper on every bundled job.
+It prefers Ni, falls back to Ichi when ready, and skips casting with three or more shadows.
+You still need the appropriate spells and NIN as your main or support job.
+Existing Utsusemi keybindings do not need to change.
+
+`//gs c a rpt <command>` repeats an input command on any job using AutoLoader:
 ```
-//gs c a ready Berserk
-//gs c a ready "Berserk"
-//gs c a ready "Warrior's Charge"
+//gs c a rpt /ma "Dia" <t>
+//gs c a rpt off
+```
+Only one command repeats at a time; starting another replaces it. Use `rpt` or `rpt off` to stop.
+`repeat` is an alias for `rpt`.
+Starting and stopping echo `Repeat: On` and `Repeat: Off`, independently of log verbosity.
+Repeating uses alternating 3- and 5-second delay thresholds, checked every 3 seconds, so timing is approximate and the first attempt is delayed.
+It does not check action readiness. Repeating resets when the job file unloads (including job changes and GearSwap reloads).
+
+`//gs c a remind <ability>` toggles recurring readiness reminders for that ability:
+```
+//gs c a remind Berserk
+//gs c a remind "Berserk"
+//gs c a remind "Warrior's Charge"
 ```
 Names are case-insensitive. Multiple abilities can be monitored at once; repeat a command to stop monitoring that ability.
-Successful registration immediately echoes `Ready: <Ability> (On)`, even on cooldown; removing it echoes `Ready: <Ability> (Off)`.
-These command confirmations are independent of log verbosity.
+Successful registration immediately echoes `Remind <Ability>: On`, even on cooldown; removing it echoes `Remind <Ability>: Off`.
+`//gs c a remind clear` or `//gs c a remind` clears all monitored abilities, echoing each ability's normal `Off` message.
+These command confirmations are independent of log verbosity. Clearing an empty list is silent.
 Only abilities Windower lists as available can be registered; blood pacts are supported.
 Every 15 seconds, ready abilities print `[AutoLoader] <Ability> Ready` using the normal info log level.
 Recurring reminders stay silent for abilities on cooldown or without recast data, and resume when their recast reaches zero.

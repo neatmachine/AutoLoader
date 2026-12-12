@@ -316,6 +316,21 @@ local function ready_poll()
     end
 end
 
+local _rpt_command, _last_rpt_run = nil, nil
+local _rpt_delay = 3
+local function rpt_poll(now)
+    if not _rpt_command then return end
+    if _last_rpt_run == nil then
+        _last_rpt_run = now
+        return
+    end
+    if now - _last_rpt_run > _rpt_delay then
+        _last_rpt_run = now
+        _rpt_delay = _rpt_delay == 3 and 5 or 3
+        windower.send_command("input " .. _rpt_command)
+    end
+end
+
 local _polling_functions = {
     movement = {
         key = "movement_polling",
@@ -331,6 +346,11 @@ local _polling_functions = {
         key = "ready_polling",
         interval = 15.0,
         fn = ready_poll
+    },
+    rpt = {
+        key = "rpt_polling",
+        interval = 3.0,
+        fn = rpt_poll
     },
 }
 
@@ -1058,6 +1078,8 @@ function file_unload()
     --Unload polls
     poll.clear()
     _ready_actions = {}
+    _rpt_command, _last_rpt_run = nil, nil
+    _rpt_delay = 3
 
     -- Unbind keybinds
     if next(_keybinds) ~= nil then
@@ -1151,17 +1173,22 @@ local function handle_exp_command(cmd)
     cycle_exp_mode()
 end
 
-local function handle_ready_command(cmd)
+local function handle_remind_command(cmd)
     cmd = tostring(cmd or ""):match("^%s*(.-)%s*$")
     cmd = (cmd:match('^"(.*)"$') or cmd):lower()
-    if cmd == "" then return end
-
     local def = _polling_functions.ready
+    if cmd == "" or cmd == "clear" then
+        for name in pairs(_ready_actions) do
+            handle_remind_command(name)
+        end
+        return
+    end
+
     local registered_name = _ready_actions[cmd]
     if registered_name then
         _ready_actions[cmd] = nil
         if next(_ready_actions) == nil then poll.unregister(def.key) end
-        utils.echo("Ready: " .. registered_name .. " (Off)")
+        utils.echo("Remind " .. registered_name .. ": Off")
         return
     end
 
@@ -1180,7 +1207,23 @@ local function handle_ready_command(cmd)
         poll.ensure_registration(def.key, def.interval, def.fn)
     end
     _ready_actions[cmd] = action.en
-    utils.echo("Ready: " .. action.en .. " (On)")
+    utils.echo("Remind " .. action.en .. ": On")
+end
+
+local function handle_rpt_command(cmd)
+    cmd = tostring(cmd or ""):match("^%s*(.-)%s*$")
+    local def = _polling_functions.rpt
+    _last_rpt_run = nil
+    _rpt_delay = 3
+    if cmd == "" or cmd:lower() == "off" then
+        _rpt_command = nil
+        poll.unregister(def.key)
+        utils.echo("Repeat: Off")
+    else
+        _rpt_command = cmd
+        poll.ensure_registration(def.key, def.interval, def.fn)
+        utils.echo("Repeat: On")
+    end
 end
 
 local _help_topics, _help_order = {}, {}
@@ -1240,12 +1283,20 @@ Topic('movement', {
     dynamic  = function() return "Current: " .. utils.pretty_mode_value(_auto_movement_mode.current) end,
 })
 
-Topic('ready', {
-    title    = 'ready "<ability>"',
-    desc     = "Toggle reminders every 15 seconds while an ability is ready.",
-    usage    = { 'ready "<ability>"' },
-    examples = { "gs c a ready Berserk", "gs c a ready \"Warrior's Charge\"" },
+Topic('remind', {
+    title    = 'remind ["<ability>" | clear]',
+    desc     = "Toggle 15-second readiness reminders; omit the ability or use clear to clear all.",
+    usage    = { "remind", 'remind "<ability>"', "remind clear" },
+    examples = { "gs c a remind Berserk", "gs c a remind \"Warrior's Charge\"", "gs c a remind clear" },
 })
+
+Topic('rpt', {
+    title    = "rpt | repeat [<command> | off]",
+    desc     = "Repeat a command; omit the command or use off to stop.",
+    usage    = { "rpt", "rpt <command>", "rpt off", "repeat", "repeat <command>", "repeat off" },
+    examples = { "gs c a rpt /ma \"Dia\" <t>", "gs c a rpt off" },
+})
+_help_topics["repeat"] = _help_topics.rpt
 
 Topic('log', {
     title    = "log",
@@ -1310,8 +1361,10 @@ function self_command(cmd)
             handle_movement_command(rest2)
         elseif a2 == "exp" then
             handle_exp_command(rest2)
-        elseif a2 == "ready" then
-            handle_ready_command(rest2)
+        elseif a2 == "remind" then
+            handle_remind_command(rest2)
+        elseif a2 == "rpt" or a2 == "repeat" then
+            handle_rpt_command(rest2)
         elseif a2 == "help" then
             handle_help_command(rest2)
         elseif a2 == "status_refresh" then

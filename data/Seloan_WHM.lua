@@ -30,7 +30,10 @@ function before_get_sets()
 end
 
 function before_precast(spell)
-    local terminate = common_job.auto_echo_drops(spell)
+    local terminate = common_job.auto_remedy(spell)
+    if terminate == true then return true end
+
+    terminate = common_job.auto_echo_drops(spell)
     if terminate == true then return true end
 
     terminate = common_job.auto_recast_downgrade(spell)
@@ -49,7 +52,7 @@ function before_self_command(cmd)
     a1 = (a1 or ""):lower()
     local a2 = (tail ~= "" and tail) or nil
 
-    if a1 == "utsusemi" then
+    if a1 == "utsu" or a1 == "utsusemi" then
         common_job.auto_utsusemi()
         return true
     end
@@ -78,9 +81,5 @@ function before_self_command(cmd)
         a2 = a2 and a2:lower()
         common_job.handle_cast(a2)
         return true
-    end
-
-    if a1 == "rpt" then
-        common_job.handle_repeat(a2)
     end
 end
