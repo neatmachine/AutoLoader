@@ -64,8 +64,4 @@ function before_self_command(cmd)
         common_job.toggle_auto_downgrade_cure()
         return true
     end
-    
-    if a1 == "rpt" then
-        common_job.handle_repeat(a2)
-    end
 end

@@ -120,9 +120,4 @@ function before_self_command(cmd)
             return true
         end
     end
-
-
-    if a1 == "rpt" then
-        common_job.handle_repeat(a2)
-        end
 end

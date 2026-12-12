@@ -147,6 +147,15 @@ Named spells assume midcast, named anything else assumes precast. (If you do sav
 
 `//gs c a exp` toggles EXP cape polling. Turning it off releases any back-slot lock applied by EXP polling and refreshes your normal status gear.
 
+`//gs c a rpt <command>` repeats an input command on any job using AutoLoader:
+```
+//gs c a rpt /ma "Dia" <t>
+//gs c a rpt off
+```
+Only one command repeats at a time; starting another replaces it. Use `rpt off` to stop.
+Repeating uses alternating 3- and 5-second delay thresholds, checked every 3 seconds, so timing is approximate and the first attempt is delayed.
+It does not check action readiness. Repeating resets when the job file unloads (including job changes and GearSwap reloads).
+
 `//gs c a ready <ability>` toggles recurring readiness reminders for that ability:
 ```
 //gs c a ready Berserk

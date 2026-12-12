@@ -79,8 +79,4 @@ function before_self_command(cmd)
         common_job.handle_cast(a2)
         return true
     end
-
-    if a1 == "rpt" then
-        common_job.handle_repeat(a2)
-    end
 end

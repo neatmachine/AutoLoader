@@ -98,37 +98,6 @@ do
     end
 end
 
-local is_rpt = true
-local last_run = nil
-function common_job.handle_repeat(cmd)
-    autoloader.poll.unregister("rpt")
-
-    if cmd == "off" then return end
-
-    local delay_s = 3
-    autoloader.poll.ensure_registration("rpt", delay_s, function(now)
-        if not is_rpt then return end
-
-        if last_run == nil then
-            last_run = now
-            return
-        end
-        if now - last_run > delay_s then
-            last_run = now
-            if delay_s == 5 then
-                delay_s = 3
-                windower.send_command("input " .. cmd)
-                return
-            end
-            if delay_s == 3 then
-                delay_s = 5
-                windower.send_command("input " .. cmd)
-                return
-            end
-        end
-    end)
-end
-
 local utsu_ni_id       = utsusemi_ni_id or codex.get_spell_name("Utsusemi: Ni")
 local utsu_ichi_id     = utsusemi_ichi_id or codex.get_spell_name("Utsusemi: Ichi")
 local COPY_IMAGE_NAMES = { 'Copy Image', 'Copy Image (2)', 'Copy Image (3)', 'Copy Image (4)' }

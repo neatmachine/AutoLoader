@@ -287,10 +287,6 @@ function before_self_command(cmd)
     a1 = (a1 or ""):lower()
     local a2 = (tail ~= "" and tail) or nil
 
-    if a1 == "rpt" then
-        common_job.handle_repeat(a2)
-    end
-
     if a1 == "utsusemi" then
         common_job.auto_utsusemi()
         return true

@@ -316,6 +316,21 @@ local function ready_poll()
     end
 end
 
+local _rpt_command, _last_rpt_run = nil, nil
+local _rpt_delay = 3
+local function rpt_poll(now)
+    if not _rpt_command then return end
+    if _last_rpt_run == nil then
+        _last_rpt_run = now
+        return
+    end
+    if now - _last_rpt_run > _rpt_delay then
+        _last_rpt_run = now
+        _rpt_delay = _rpt_delay == 3 and 5 or 3
+        windower.send_command("input " .. _rpt_command)
+    end
+end
+
 local _polling_functions = {
     movement = {
         key = "movement_polling",
@@ -331,6 +346,11 @@ local _polling_functions = {
         key = "ready_polling",
         interval = 15.0,
         fn = ready_poll
+    },
+    rpt = {
+        key = "rpt_polling",
+        interval = 3.0,
+        fn = rpt_poll
     },
 }
 
@@ -1058,6 +1078,8 @@ function file_unload()
     --Unload polls
     poll.clear()
     _ready_actions = {}
+    _rpt_command, _last_rpt_run = nil, nil
+    _rpt_delay = 3
 
     -- Unbind keybinds
     if next(_keybinds) ~= nil then
@@ -1183,6 +1205,27 @@ local function handle_ready_command(cmd)
     utils.echo("Ready: " .. action.en .. " (On)")
 end
 
+local function handle_rpt_command(cmd)
+    cmd = tostring(cmd or ""):match("^%s*(.-)%s*$")
+    if cmd == "" then
+        log.error("Usage: gs c a rpt <command> | off")
+        return
+    end
+
+    local def = _polling_functions.rpt
+    _last_rpt_run = nil
+    _rpt_delay = 3
+    if cmd:lower() == "off" then
+        _rpt_command = nil
+        poll.unregister(def.key)
+        utils.echo("Repeat: Off")
+    else
+        _rpt_command = cmd
+        poll.ensure_registration(def.key, def.interval, def.fn)
+        utils.echo("Repeat: On")
+    end
+end
+
 local _help_topics, _help_order = {}, {}
 local function Topic(name, def)
     _help_topics[name] = def
@@ -1245,6 +1288,13 @@ Topic('ready', {
     desc     = "Toggle reminders every 15 seconds while an ability is ready.",
     usage    = { 'ready "<ability>"' },
     examples = { "gs c a ready Berserk", "gs c a ready \"Warrior's Charge\"" },
+})
+
+Topic('rpt', {
+    title    = "rpt <command> | off",
+    desc     = "Repeat a command until stopped; a new command replaces the current one.",
+    usage    = { "rpt <command>", "rpt off" },
+    examples = { "gs c a rpt /ma \"Dia\" <t>", "gs c a rpt off" },
 })
 
 Topic('log', {
@@ -1312,6 +1362,8 @@ function self_command(cmd)
             handle_exp_command(rest2)
         elseif a2 == "ready" then
             handle_ready_command(rest2)
+        elseif a2 == "rpt" then
+            handle_rpt_command(rest2)
         elseif a2 == "help" then
             handle_help_command(rest2)
         elseif a2 == "status_refresh" then

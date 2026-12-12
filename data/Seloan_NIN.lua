@@ -26,16 +26,11 @@ function before_get_sets()
 end
 
 function before_self_command(cmd)
-    local a1, tail = cmd:match("^(%S+)%s*(.*)$")
+    local a1 = cmd:match("^(%S+)")
     a1 = (a1 or ""):lower()
-    local a2 = (tail ~= "" and tail) or nil
 
     if a1 == "utsusemi" then
         common_job.auto_utsusemi()
         return true
-    end
-
-    if a1 == "rpt" then
-        common_job.handle_repeat(a2)
     end
 end
