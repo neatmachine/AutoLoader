@@ -1207,15 +1207,10 @@ end
 
 local function handle_rpt_command(cmd)
     cmd = tostring(cmd or ""):match("^%s*(.-)%s*$")
-    if cmd == "" then
-        log.error("Usage: gs c a rpt <command> | off")
-        return
-    end
-
     local def = _polling_functions.rpt
     _last_rpt_run = nil
     _rpt_delay = 3
-    if cmd:lower() == "off" then
+    if cmd == "" or cmd:lower() == "off" then
         _rpt_command = nil
         poll.unregister(def.key)
         utils.echo("Repeat: Off")
@@ -1291,9 +1286,9 @@ Topic('ready', {
 })
 
 Topic('rpt', {
-    title    = "rpt <command> | off",
-    desc     = "Repeat a command until stopped; a new command replaces the current one.",
-    usage    = { "rpt <command>", "rpt off" },
+    title    = "rpt [<command> | off]",
+    desc     = "Repeat a command; omit the command or use off to stop.",
+    usage    = { "rpt", "rpt <command>", "rpt off" },
     examples = { "gs c a rpt /ma \"Dia\" <t>", "gs c a rpt off" },
 })
 
